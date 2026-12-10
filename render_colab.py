@@ -7,6 +7,7 @@ sh = lambda c: subprocess.run(c, shell=True, check=True)
 if not os.path.exists('/content/py13/bin/python'):
     sh('pip -q install uv && uv venv -q -p 3.13 /content/py13 && VIRTUAL_ENV=/content/py13 uv pip install -q bpy zstandard')
 if not os.path.exists('PatrickHand-Regular.ttf'): urllib.request.urlretrieve('https://github.com/google/fonts/raw/main/ofl/patrickhand/PatrickHand-Regular.ttf', 'PatrickHand-Regular.ttf')
+sh('VIRTUAL_ENV=/content/py13 uv pip install -q pillow numpy')
 print('setup', round(time.time() - t0), 's | config', CFG, flush=True)
 FPS = CFG['fps']; N = int(json.load(open('tl.json'))['total'] * FPS)
 shutil.rmtree(W + '/frames', ignore_errors=True)
