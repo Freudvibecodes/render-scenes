@@ -28,7 +28,10 @@ def lip(i, t):
     return L['e'][k] if 0 <= k < len(L['e']) else 0.0
 SPK = {'T': [l['id'] for l in TL['lines'] if l['spk'] == 'T'], 'C': [l['id'] for l in TL['lines'] if l['spk'] == 'C']}
 talk = lambda k, t: min(1.0, sum(lip(i, t) for i in SPK[k]))
-def speaking(k, t): return any(l['spk'] == k and l['s'] - .05 <= t <= l['s'] + l['d'] + .05 for l in TL['lines'])
+def _win(l):
+    L = LIPS.get(l['id'])
+    return (L['s'], len(L['e']) / 30) if L else (l['s'], l['d'])
+def speaking(k, t): return any(l['spk'] == k and _win(l)[0] - .05 <= t <= sum(_win(l)) + .05 for l in TL['lines'])
 def smooth(f, t, w=.3, n=7): return sum(f(t - w * j / (n - 1)) for j in range(n)) / n
 
 # ---------- targets (yaw = head turn, pitch = nod) ----------
@@ -125,6 +128,30 @@ def pose(t):
             else: b.location[2] = BZ0[k][j] + .01 * mood(t, 't06') - .006 * e1; b.rotation_euler[1] = BR0[k][j] + sgn * (.18 * e2 - .1 * e1)
     p, tg, lens, fs, fd = cam_at(t); look(cam, p, tg); cam_d.lens = lens; cam_d.dof.aperture_fstop = fs; cam_d.dof.focus_distance = fd
 
+
+CROP = os.environ.get('CROP') == '1'; BOXES = {}
+RW = int(S.render.resolution_x * S.render.resolution_percentage / 100); RH = int(S.render.resolution_y * S.render.resolution_percentage / 100)
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Vector
+def mouth_box():
+    """One pixel box per character whose mouth is on screen (top-left origin handled by caller)."""
+    dg = bpy.context.evaluated_depsgraph_get(); out = []
+    for k in 'TC':
+        if CHR[k]['root'].hide_render: continue
+        xs, ys = [], []
+        for o in [o for o in MO[k] + [MC[k]] if o.type == 'MESH']:   # curve bound boxes are stale after re-centring
+            oe = o.evaluated_get(dg)
+            for c in oe.bound_box:
+                v = world_to_camera_view(S, cam, oe.matrix_world @ Vector(c))
+                if v.z > 0: xs.append(v.x); ys.append(v.y)
+        if not xs: continue
+        cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        if not (0 <= cx <= 1 and 0 <= cy <= 1): continue
+        w = max(xs) - min(xs); px, py = w * 1.0 + .012, w * .9 * RW / RH + .01   # margin from mouth width: covers open and closed shapes
+        x0, x1 = max(0, min(xs) - px), min(1, max(xs) + px); y0, y1 = max(0, min(ys) - py), min(1, max(ys) + py)
+        X0, X1, Y0, Y1 = int(x0 * RW), int(math.ceil(x1 * RW)), int(y0 * RH), int(math.ceil(y1 * RH))
+        if X1 - X0 >= 8 and Y1 - Y0 >= 8: out.append((k, X0, Y0, X1, Y1))
+    return out
 FR = [int(x) for x in os.environ['FRAMES'].split(',')] if os.environ.get('FRAMES') else range(int(os.environ.get('START', '0')), int(os.environ.get('END', str(N))))
 last_board = None
 # board texture: Cycles persistent data caches images, so each change becomes a fresh datablock
@@ -155,6 +182,18 @@ for f in FR:
         if hide: o.hide_render = True
         elif o not in MANAGED: o.hide_render = BASE_HIDE[o]
     bpy.context.view_layer.update()
-    S.render.filepath = f'{OUTDIR}/f_{f:05d}.png'; bpy.ops.render.render(write_still=True)
+    if CROP:
+        boxes = mouth_box(); WANT = os.environ.get('CROP_CHARS', 'TC')
+        boxes = [b for b in boxes if b[0] in WANT]
+        if not boxes: print(f'SKIP {f}', flush=True); continue
+        S.render.use_border = True; S.render.use_crop_to_border = True; BOXES[f] = []
+        for k, x0, y0, x1, y1 in boxes:
+            S.render.border_min_x, S.render.border_max_x = x0 / RW, x1 / RW
+            S.render.border_min_y, S.render.border_max_y = y0 / RH, y1 / RH
+            S.render.filepath = f'{OUTDIR}/p_{f:05d}_{k}.png'; bpy.ops.render.render(write_still=True)
+            BOXES[f].append([k, x0, RH - y1, x1, RH - y0])   # top-left pixel box for compositing
+        json.dump(BOXES, open(f'{OUTDIR}/boxes.json', 'w'))
+    else:
+        S.render.filepath = f'{OUTDIR}/f_{f:05d}.png'; bpy.ops.render.render(write_still=True)
     print(f'FRAME {f} {time.time() - t0:.2f}s', flush=True)
 print('ANIM_DONE', flush=True)
