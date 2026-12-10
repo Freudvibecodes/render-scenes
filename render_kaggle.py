@@ -9,19 +9,21 @@ if not os.path.exists('PatrickHand-Regular.ttf'): urllib.request.urlretrieve('ht
 print('setup', round(time.time() - t0), 's | config', CFG, flush=True)
 FPS = CFG['fps']; N = int(json.load(open('tl.json'))['total'] * FPS)
 shutil.rmtree(W + '/frames', ignore_errors=True)
-try: NG = max(1, len(subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True).stdout.strip().splitlines()))
-except Exception: NG = 1
-print('gpus', NG, flush=True)
+try: NG = len([l for l in subprocess.run(['nvidia-smi', '-L'], capture_output=True, text=True).stdout.splitlines() if l.startswith('GPU')])
+except Exception: NG = 0
+ENG = 'CYCLES_GPU' if NG else 'CYCLES_CPU'
+print('gpus', NG, 'cpus', os.cpu_count(), ENG, flush=True)
+NP = NG or 1
 procs = []
-for gi in range(NG):
-    env = dict(os.environ, PYTHONPATH='/kaggle/temp/pyb', ENGINE='CYCLES_GPU', GPU_INDEX=str(gi), SCALE=str(CFG['scale']), SAMPLES=str(CFG['samples']), FPS=str(FPS),
-               FRAMES=','.join(str(f) for f in range(gi, N, NG)), OUTDIR=W + '/frames', BOARD_PNG=W + f'/board{gi}.png')
+for gi in range(NP):
+    env = dict(os.environ, PYTHONPATH='/kaggle/temp/pyb', ENGINE=ENG, GPU_INDEX=str(gi), SCALE=str(CFG['scale']), SAMPLES=str(CFG['samples']), FPS=str(FPS),
+               FRAMES=','.join(str(f) for f in range(gi, N, NP)), OUTDIR=W + '/frames', BOARD_PNG=W + f'/board{gi}.png')
     procs.append(subprocess.Popen([sys.executable, '-W', 'ignore', 'anim.py'], env=env, stdout=open(f'log{gi}.txt', 'w'), stderr=subprocess.STDOUT))
 t1 = time.time()
 while any(p.poll() is None for p in procs):
     time.sleep(60); done = len([f for f in os.listdir(W + '/frames') if f.startswith('f_')]) if os.path.exists(W + '/frames') else 0
     print('progress', done, '/', N, round(time.time() - t1), 's', flush=True)
-for gi in range(NG): print(open(f'log{gi}.txt').read()[-500:], flush=True)
+for gi in range(NP): print(open(f'log{gi}.txt').read()[-500:], flush=True)
 print('render', round(time.time() - t1), 's for', N, 'frames', flush=True)
 ff = shutil.which('ffmpeg')
 if not ff:
