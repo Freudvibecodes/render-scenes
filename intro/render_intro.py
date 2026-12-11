@@ -25,7 +25,6 @@ while any(p.poll() is None for p in procs):
 print('exit codes', [p.returncode for p in procs], flush=True)
 missing = [f for f in range(N) if not os.path.exists(f'{OUT}/f_{f:05d}.png')]
 if missing: print('MISSING', len(missing), missing[:20]); sys.exit(1)
-import imageio_ffmpeg
-ff = imageio_ffmpeg.get_ffmpeg_exe()
+ff = subprocess.run([PY, '-c', 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'], capture_output=True, text=True).stdout.strip()
 subprocess.run([ff, '-y', '-framerate', '24', '-i', f'{OUT}/f_%05d.png', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium', '-pix_fmt', 'yuv420p', f'{W}/intro_silent.mp4'], check=True)
 print('VIDEO_DONE', f'{W}/intro_silent.mp4', flush=True)
