@@ -71,7 +71,7 @@ def ik(k, s, tgt):
         if not moved: step /= 2
     _IK[key] = tuple(a); return _IK[key]
 # ---------- key times (Do All the Work, 1:07 cut) ----------
-GYM = [(24.6, 37.42), (51.9, 61.02)]
+GYM = [(24.6, 37.42), (51.9, 60.25)]
 GRID = (15.42, 24.6)                                   # 2D graphic goes over these frames in post
 def gym_at(t):
     for a, b in GYM:
@@ -85,7 +85,7 @@ def bar_h(t):
         h -= .25 * win(t, 30.75, 31.3, .12, .3) * (1 - win(t, 31.25, 32.8, .1, .4))   # the bar drops...
         h += .02 * math.sin(t * 31) * win(t, 32.9, 35.5, .3, .2)                        # wobbling form
         return h
-    if 51.9 <= t < 61.02:                                # the last heavy rep
+    if 51.9 <= t < 60.25:                                # the last heavy rep
         k = clamp((t - 53.3) / 4.8); return .98 + .26 * eio(k) + .012 * math.sin(t * 27) * (1 - k) * (k > 0)
     return 1.2
 # ---------- arms ----------
@@ -107,7 +107,7 @@ def gestures(k, t):
     gy = gym_at(t)
     if k == 'C':
         if gy: add('bar', 1.0); return w
-        add('slam', win(t, -1, .55, .1, .45)); add('cross', win(t, 2.15, 7.6, .35, .4)); add('hands_lap', win(t, 8.5, 11.0, .3, .4))
+        add('slam', win(t, -1, .55, .1, .45)); add('cross', win(t, 2.15, 7.6, .35, .4)); add('hands_lap', win(t, 9.4, 11.6, .3, .4))
         add('shrug', during(t, 'W02', 0, 1.0) * .8)
         fi = win(t, 43.62, 46.3, .08, .9); add('point', fi)
         add('hands_lap', max(during(t, 'W06', 0, 1.0), win(t, 46.6, 51.8, .4, .4)))
@@ -121,7 +121,7 @@ def gestures(k, t):
             else:
                 add('spot', 1.0)
             return w
-        add('paper', win(t, 4.45, 6.0, .25, .3)); add('clap', win(t, 6.0, 7.6, .2, .3)); add('finger', win(t, 12.9, 15.3, .3, .3))
+        add('paper', win(t, 4.45, 6.0, .25, .3)); add('clap', win(t, 6.0, 7.6, .2, .3)); add('finger', win(t, 13.9, 15.4, .3, .2))
         for i in ('W04', 'W06', 'W09'): add('explain', during(t, i, .05, .92) * .9)
         add('explain2', during(t, 'W09', .3, .9) * .8); add('toC', max(during(t, 'W03', 0, 1.0), during(t, 'W06', .6, 1.0)))
     return w
@@ -358,9 +358,9 @@ def shot(name, k):
     if name == 'G_A': return orbit(3.5 - .4 * k, math.radians(-40 - 8 * k), 1.35, G0)[0], G0 + Vector((0, .1, .15)), 32
     if name == 'G_B': return orbit(3.3 - .35 * k, math.radians(58 - 6 * k), 1.45, G0)[0], G0 + Vector((0, .15, .2)), 32
     raise KeyError(name)
-CUTS = [(0, 'SLAM'), (2.2, 'PULL'), (4.3, 'MEDT'), (8.0, 'MEDC'), (9.5, 'MEDT'), (11.6, 'BOARDN'), (15.42, 'GRID'),
+CUTS = [(0, 'SLAM'), (2.2, 'PULL'), (4.3, 'MEDT'), (9.4, 'MEDC'), (11.62, 'BOARDN'), (15.42, 'GRID'),
         (24.6, 'G_WIDE'), (28.6, 'G_ORBIT'), (30.75, 'G_LOW'), (32.85, 'G_PUSH'), (37.42, 'MEDC'), (43.62, 'ZOOM'), (44.6, 'FREEZE'),
-        (47.5, 'TWO'), (51.9, 'G_A'), (56.4, 'G_B'), (61.02, 'MEDC'), (64.62, 'SIGH')]
+        (47.5, 'TWO'), (51.9, 'G_A'), (56.1, 'G_B'), (60.25, 'MEDC'), (64.62, 'SIGH')]
 def shot_at(t):
     i = 0
     while i < len(CUTS) - 1 and t >= CUTS[i + 1][0]: i += 1
