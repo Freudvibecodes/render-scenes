@@ -217,7 +217,7 @@ GL_OBJS = [bpy.data.objects[n] for n in ('T_lens-1', 'T_lens1', 'T_temple-1', 'T
 GL_Z0 = [o.location.z for o in GL_OBJS]
 _br = bpy.data.objects['T_bridge']; _bw = sum((_br.matrix_world @ Vector(c) for c in _br.bound_box), Vector()) / 8
 GLS['bridge'] = tuple(round(x, 3) for x in (TH.matrix_world.inverted() @ _bw + Vector((-.02, -.05, -.03))))
-# Sam's sweat drops (for the strained "thank you")
+# sweat drops
 SWM = mat('sweat', '#9fd3ff', .05, coat=1.0)
 SWEAT = [ell(f'sweat{i}', .021, loc, SWM, scale=(.8, .8, 1.35), parent=CHR['C']['head']) for i, loc in enumerate(((.2, -.17, .3), (-.19, -.17, .27)))]
 SW0 = [Vector(o.location) for o in SWEAT]
