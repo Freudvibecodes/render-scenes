@@ -14,9 +14,9 @@ LINES = TLJ['lines']; LN = {l['id']: l for l in LINES}; TOTAL = TLJ['total']; EV
 board.draw(0.0, LN, os.environ['BOARD_PNG'])
 TD = os.path.join(os.environ.get('OUTDIR', '/tmp'), f'tex_{os.getpid()}'); os.makedirs(TD, exist_ok=True)
 END_MODE = bool(os.environ.get('END_MODE'))
-TEX = {k: os.path.join(TD, k + '.png') for k in list(propspg.SIGNS) + ['neon', 'clip', 'clipend']}
+TEX = {k: os.path.join(TD, k + '.png') for k in list(propspg.SIGNS) + ['neon', 'clip', 'clipend', 'sec', 'sky']}
 for k in propspg.SIGNS: propspg.placard(TEX[k], k)
-propspg.neon(TEX['neon']); propspg.clipboard(TEX['clip']); propspg.clipboard(TEX['clipend'], 'end')
+propspg.neon(TEX['neon']); propspg.security(TEX['sec']); propspg.skyline(TEX['sky']); propspg.clipboard(TEX['clip']); propspg.clipboard(TEX['clipend'], 'end')
 sys.argv = ['scene.py', 'WIDE', '/tmp/_x.png', SCALE, SAMPLES]
 exec(compile(open(os.path.join(HERE, 'scene.py')).read(), 'scene.py', 'exec'))
 from mathutils import Vector, Euler, Matrix, Quaternion
@@ -75,7 +75,7 @@ def ik(k, s, tgt):
         if not moved: step /= 2
     _IK[key] = tuple(a); return _IK[key]
 # ---------- key times (voice time) ----------
-STAGE = {'C1': (13.4, 17.0), 'C2': (20.0, 22.9), 'C3': (47.3, 50.0), 'C4': (60.5, 62.6), 'C5': (62.6, 65.1)}
+STAGE = {'C1': (14.1, 20.3), 'C2': (23.25, 27.15), 'C3': (51.6, 55.25), 'C4': (66.0, 68.6), 'C5': (68.6, 72.65)}
 if os.environ.get('STAGE_OVR'): STAGE = {k: tuple(v) for k, v in json.loads(os.environ['STAGE_OVR']).items()}
 def stage_at(t):
     for k, (a, b) in STAGE.items():
@@ -221,7 +221,7 @@ GLS['bridge'] = tuple(round(x, 3) for x in (TH.matrix_world.inverted() @ _bw + V
 SWM = mat('sweat', '#9fd3ff', .05, coat=1.0)
 SWEAT = [ell(f'sweat{i}', .021, loc, SWM, scale=(.8, .8, 1.35), parent=CHR['C']['head']) for i, loc in enumerate(((.2, -.17, .3), (-.19, -.17, .27)))]
 SW0 = [Vector(o.location) for o in SWEAT]
-# ---------- the imagination stage: the club door inside Sam's head ----------
+# ---------- the imagination stage: the club door inside Sam's head (night) ----------
 X0 = 40.0; SC_ = Vector((X0, 0, 0)); STG = empty('stage', (X0, 0, 0))
 def cyc():
     bm = bmesh.new(); prof = [(-8.0, 0.0), (-3.0, 0.0), (0.0, 0.0), (1.2, 0.0)]
@@ -232,33 +232,72 @@ def cyc():
         for j in range(len(prof) - 1): bm.faces.new((V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return new_obj('cyc', bm, None, STG)
 CYC = cyc(); CYCM = bpy.data.materials.new('cycm'); CYCM.use_nodes = True; CYC.data.materials.append(CYCM)
-CB = CYCM.node_tree.nodes['Principled BSDF']; CB.inputs['Roughness'].default_value = .95; setlin(CB.inputs['Base Color'], '#2a1d44')
-def slight(name, loc, tgt, size, energy, color):
-    l = bpy.data.lights.new(name, 'AREA'); l.size = size; l.energy = energy; l.color = color
+CB = CYCM.node_tree.nodes['Principled BSDF']; CB.inputs['Roughness'].default_value = .95; setlin(CB.inputs['Base Color'], '#120c24')
+def slight(name, loc, tgt, size, energy, color, kind='AREA'):
+    l = bpy.data.lights.new(name, kind); l.energy = energy; l.color = color
+    if kind == 'AREA': l.size = size
+    else: l.shadow_soft_size = size
     o = bpy.data.objects.new(name, l); C.objects.link(o); o.location = SC_ + Vector(loc)
     o.rotation_euler = (SC_ + Vector(tgt) - o.location).to_track_quat('-Z', 'Y').to_euler(); return o
-GL = [slight('g_key', (-1.8, -1.8, 3.4), (0, .7, 1.0), 2.4, 430, (1, .9, .86)), slight('g_fill', (2.4, -1.2, 2.2), (0, .7, 1.0), 1.8, 150, (.85, .85, 1)),
-      slight('g_rim', (.4, 2.6, 3.0), (0, .8, 1.2), 1.4, 260, (1, .55, .85)), slight('g_wash', (0, -.4, 5.5), (0, 2.4, 2.0), 6.0, 380, (.8, .7, 1))]
+GL = [slight('g_key', (-2.2, -2.2, 3.6), (0, .7, 1.0), 2.4, 300, (.78, .84, 1.0)),          # cool moonlight key
+      slight('g_fill', (2.6, -1.6, 2.0), (0, .7, 1.0), 2.0, 90, (.7, .72, 1.0)),
+      slight('g_neon', (0, 1.25, 2.55), (0, -.6, .3), .9, 220, (1.0, .35, .85)),           # neon spill on the queue
+      slight('g_door', (0, 1.55, 1.3), (0, -1.2, .4), 1.0, 160, (1.0, .72, .42)),           # warm light out of the club
+      slight('g_rimL', (-2.0, 1.6, 2.4), (0, .6, 1.2), 1.2, 140, (.35, .75, 1.0)),
+      slight('g_rimR', (2.0, 1.6, 2.4), (0, .6, 1.2), 1.2, 140, (1.0, .45, .8))]
 STAGE_OBJS = [CYC] + GL
 def sadd(o):
     STAGE_OBJS.append(o); return o
-BRICK = mat('brick', '#5b3a5e', .85, bump=.5, bump_scale=40); TRIMG = mat('trimgold', '#d9a94a', .3, metal=1.0)
-sadd(rbox('clubwall', (6.0, .3, 3.6), (0, 2.05, 1.8), BRICK, bev=.02, parent=STG))
+def brick_mat():
+    m = bpy.data.materials.new('brickp'); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    tc = nt.nodes.new('ShaderNodeTexCoord'); br = nt.nodes.new('ShaderNodeTexBrick'); bp = nt.nodes.new('ShaderNodeBump')
+    sx = nt.nodes.new('ShaderNodeSeparateXYZ'); cx = nt.nodes.new('ShaderNodeCombineXYZ'); nt.links.new(tc.outputs['Object'], sx.inputs[0])
+    nt.links.new(sx.outputs['X'], cx.inputs['X']); nt.links.new(sx.outputs['Z'], cx.inputs['Y'])          # bricks laid along the wall face
+    nt.links.new(cx.outputs[0], br.inputs['Vector']); br.inputs['Scale'].default_value = 4.0; br.inputs['Brick Width'].default_value = .5; br.inputs['Row Height'].default_value = .25
+    setlin(br.inputs['Color1'], '#4a2a4f'); setlin(br.inputs['Color2'], '#3a2040'); setlin(br.inputs['Mortar'], '#1a1020')
+    br.inputs['Mortar Size'].default_value = .018; br.offset = .5
+    nt.links.new(br.outputs['Color'], b.inputs['Base Color']); nt.links.new(br.outputs['Fac'], bp.inputs['Height']); bp.inputs['Strength'].default_value = .35
+    nt.links.new(bp.outputs['Normal'], b.inputs['Normal']); b.inputs['Roughness'].default_value = .85; return m
+BRICK = brick_mat(); TRIMG = mat('trimgold', '#d9a94a', .25, metal=1.0); DARKM = mat('darkmetal', '#1b1c22', .4, metal=.6)
+sadd(rbox('clubwall', (7.0, .3, 3.2), (0, 2.05, 1.6), BRICK, bev=.01, parent=STG))
+SKYM, _, _ = img_mat('skym', TEX['sky'], .9)
+SKY = sadd(quad('skyline', 16.0, 4.6, SKYM, parent=STG)); SKY.location = (0, 3.6, 3.0)
 sadd(rbox('doorframe', (1.3, .34, 2.35), (0, 1.98, 1.17), TRIMG, bev=.03, parent=STG))
-DOORLIGHT = emis('doorlight', '#ffc98a', 3.5)
+DOORLIGHT = emis('doorlight', '#ffb86a', 4.0)
 sadd(rbox('doorway', (1.1, .1, 2.2), (0, 1.86, 1.1), DOORLIGHT, bev=0, parent=STG))
 sadd(rbox('door_open', (.08, .95, 2.15), (-.55, 1.38, 1.08), mat('doorm', '#3a1530', .5, coat=.5), bev=.02, parent=STG))
 sadd(ell('door_knob', .03, (-.5, 1.0, 1.05), TRIMG, parent=STG))
-NM, _, NEON_E = img_mat('neonm', TEX['neon'], 2.2)
-NEON = sadd(quad('neon', 1.75, .45, NM, parent=STG)); NEON.location = (0, 1.88, 2.72)
-CARPET = mat('carpet', '#b3122e', .85, bump=.2, bump_scale=60)
+AWN = mat('awning', '#6b0f2a', .7, sss=.05)
+sadd(rbox('canopy', (1.9, .85, .1), (0, 1.55, 2.5), AWN, bev=.04, rot=(-12, 0, 0), parent=STG, subsurf=1))
+sadd(rbox('canopy_edge', (1.92, .06, .2), (0, 1.13, 2.38), TRIMG, bev=.02, parent=STG))
+for x_ in (-.9, .9): sadd(capsule(f'canopy_rod{x_}', (x_, 1.15, 2.4), (x_, 1.9, 2.75), .015, TRIMG, STG))
+NM, _, NEON_E = img_mat('neonm', TEX['neon'], 2.6)
+NEON = sadd(quad('neon', 1.75, .45, NM, parent=STG)); NEON.location = (0, 1.88, 3.0)
+for x_ in (-1.15, 1.15):                                            # wall lamps
+    sadd(rbox(f'sconce{x_}', (.16, .12, .26), (x_, 1.86, 1.95), DARKM, bev=.03, parent=STG))
+    sadd(ell(f'sconce_bulb{x_}', .07, (x_, 1.8, 1.95), emis('sconcem', '#ffcf8a', 8.0), scale=(1, .6, 1.4), parent=STG))
+    sadd(slight(f'g_sconce{x_}', (x_, 1.6, 1.95), (x_, 1.0, 1.0), .2, 25, (1.0, .78, .5), 'POINT'))
+CARPET = mat('carpet', '#a10f2a', .85, bump=.2, bump_scale=60)
 sadd(rbox('carpet', (1.1, 2.6, .02), (0, .55, .01), CARPET, bev=0, parent=STG))
-sadd(rbox('sidewalk', (8.0, 1.6, .05), (0, -1.5, .025), mat('sidewalk', '#8c8a92', .8, bump=.3, bump_scale=30), bev=0, parent=STG))
-for i in range(9): sadd(rbox(f'swline{i}', (.02, 1.6, .052), (-4 + i, -1.5, .026), mat('swline', '#6e6c75', .8), bev=0, parent=STG))
-for x_ in (-.5, .5):
-    sadd(cyl(f'stb{x_}', .13, .04, (x_, 1.05, .02), TRIMG, parent=STG)); sadd(capsule(f'stp{x_}', (x_, 1.05, .02), (x_, 1.05, 1.02), .028, TRIMG, STG))
-    sadd(ell(f'stk{x_}', .055, (x_, 1.05, 1.06), TRIMG, parent=STG))
+WET = mat('wetwalk', '#3a3a46', .16, bump=.15, bump_scale=25, coat=.6)       # wet sidewalk: catches the neon
+sadd(rbox('sidewalk', (9.0, 2.2, .05), (0, -1.6, .025), WET, bev=0, parent=STG))
+sadd(rbox('curb', (9.0, .14, .12), (0, -2.75, .06), mat('curbm', '#5d5d68', .6), bev=.02, parent=STG))
+sadd(rbox('street', (12.0, 4.0, .02), (0, -4.8, .0), mat('street', '#1b1b22', .3, coat=.4), bev=0, parent=STG))
+for i in range(10): sadd(rbox(f'swline{i}', (.02, 2.2, .052), (-4.5 + i, -1.6, .026), mat('swline', '#25252e', .5), bev=0, parent=STG))
+LAMP = mat('lamppost', '#15161b', .35, metal=.7)
+sadd(capsule('lamp_pole', (-2.1, -2.3, 0), (-2.1, -2.3, 3.0), .04, LAMP, STG)); sadd(capsule('lamp_arm', (-2.1, -2.3, 2.95), (-1.75, -2.3, 3.05), .025, LAMP, STG))
+sadd(ell('lamp_head', .11, (-1.72, -2.3, 2.98), emis('lampm', '#ffe0a8', 6.0), scale=(1.2, 1.2, .7), parent=STG))
+sadd(slight('g_lamp', (-1.72, -2.3, 2.8), (-1.5, -1.6, 0), .3, 120, (1.0, .82, .6), 'SPOT'))
+POSTS = [(-.5, 1.05), (.5, 1.05), (-.62, .15), (-.62, -.75), (.62, .15), (.62, -.75)]
+for x_, y_ in POSTS:
+    sadd(cyl(f'stb{x_}{y_}', .13, .04, (x_, y_, .02), TRIMG, parent=STG)); sadd(capsule(f'stp{x_}{y_}', (x_, y_, .02), (x_, y_, 1.02), .028, TRIMG, STG))
+    sadd(ell(f'stk{x_}{y_}', .055, (x_, y_, 1.06), TRIMG, parent=STG))
 ROPEM = mat('velvet', '#9e0f2c', .7, sss=.1)
+def side_rope(name, p, q):                                        # the fixed queue ropes along the carpet
+    pts = [tuple(Vector(p).lerp(Vector(q), u) - Vector((0, 0, .2 * 4 * u * (1 - u)))) for u in [i / 8 for i in range(9)]]
+    return sadd(curve_tube(name, pts, .022, ROPEM, STG))
+for (x_, y0, y1) in ((-.62, .15, -.75), (.62, .15, -.75)): side_rope(f'srope{x_}', (x_, y0, 1.0), (x_, y1, 1.0))
+side_rope('srope_l2', (-.62, .15, 1.0), (-.5, 1.05, 1.0)); side_rope('srope_r2', (.62, .15, 1.0), (.5, 1.05, 1.0))
 ROPE_L = Vector((-.5, 1.05, 1.0)); ROPE_HOOK = Vector((.5, 1.05, 1.0))
 rcu = bpy.data.curves.new('rope', 'CURVE'); rcu.dimensions = '3D'; rcu.bevel_depth = .022; rcu.bevel_resolution = 4; rcu.use_fill_caps = True
 rsp = rcu.splines.new('POLY'); rsp.points.add(10); ROPE = bpy.data.objects.new('rope', rcu); C.objects.link(ROPE); ROPE.parent = STG; rcu.materials.append(ROPEM); sadd(ROPE)
@@ -270,21 +309,33 @@ def set_rope(R, droop=1.0):
         p.z -= sag * (1.5 if R.z < .1 else 1.0)
         rsp.points[i].co = (p.x, p.y, max(.03, p.z), 1)
     ROPE_END.location = R
-# ---------- the bouncer ----------
-BRR = empty('bouncer', (.85, 1.02, 0), parent=STG); BS = 1.16
-character('B', BRR); BRR.scale = (BS, BS, BS)
+# ---------- the bouncer: big, broad, shades, goatee, earpiece, SECURITY tee ----------
+BRR = empty('bouncer', (.85, 1.02, 0), parent=STG); BSC = Vector((1.34, 1.22, 1.2))
+character('B', BRR); BRR.scale = BSC
 for o in list(bpy.data.objects):
     if o.name.startswith('B_hair') or o.name.startswith('B_fringe'): o.hide_render = True
 for n in ('B_mouth', 'B_teeth'): bpy.data.objects[n].hide_render = True
-setlin(bpy.data.materials['skin_B'].node_tree.nodes['Principled BSDF'].inputs['Base Color'], '#6e4630')
-setlin(bpy.data.materials['skind_B'].node_tree.nodes['Principled BSDF'].inputs['Base Color'], '#5c3a27')
+setlin(bpy.data.materials['skin_B'].node_tree.nodes['Principled BSDF'].inputs['Base Color'], '#6a4230')
+setlin(bpy.data.materials['skind_B'].node_tree.nodes['Principled BSDF'].inputs['Base Color'], '#583625')
+setlin(bpy.data.materials['shoe_B'].node_tree.nodes['Principled BSDF'].inputs['Base Color'], '#121216')
 setup_face('B'); make_blinks('B')
 bpy.context.view_layer.update()
-HB = CHR['B']['head']; SHADES = mat('shades', '#0d0d12', .08, coat=1.0, metal=.3)
+HB = CHR['B']['head']; SHADES = mat('shades', '#0b0b10', .05, coat=1.0, metal=.4)
 _bel = {s: HB.matrix_world.inverted() @ bpy.data.objects[f'B_eye{s}'].matrix_world.translation for s in (-1, 1)}
-for s in (-1, 1): rbox(f'B_shade{s}', (.105, .02, .06), tuple(_bel[s] + Vector((0, -.035, .005))), SHADES, bev=.02, parent=HB)
-capsule('B_shbridge', tuple(_bel[-1] + Vector((.03, -.04, .01))), tuple(_bel[1] + Vector((-.03, -.04, .01))), .008, SHADES, HB)
-ell('B_earpiece', .02, (.23, -.01, .33), mat('earp', '#1c1d22', .4), parent=HB)
+for s in (-1, 1): rbox(f'B_shade{s}', (.13, .025, .075), tuple(_bel[s] + Vector((s * .005, -.04, .005))), SHADES, bev=.025, parent=HB)
+capsule('B_shbridge', tuple(_bel[-1] + Vector((.04, -.05, .012))), tuple(_bel[1] + Vector((-.04, -.05, .012))), .01, SHADES, HB)
+for s in (-1, 1): capsule(f'B_shtemple{s}', tuple(_bel[s] + Vector((s * .06, -.035, .01))), tuple(_bel[s] + Vector((s * .1, .12, .02))), .008, SHADES, HB)
+_mcl = bpy.data.objects['B_mclosed']; _mw = sum((_mcl.matrix_world @ Vector(c) for c in _mcl.bound_box), Vector()) / 8; _ml = HB.matrix_world.inverted() @ _mw
+ell('B_goatee', .045, tuple(_ml + Vector((0, .005, -.06))), mat('beard', '#1a110c', .8), scale=(1.0, .55, 1.15), parent=HB)
+for s in (-1, 1): ell(f'B_brow_thick{s}', .04, tuple(_bel[s] + Vector((0, -.03, .075))), mat('beard', '#1a110c', .8), scale=(1.6, .5, .45), parent=HB)
+capsule('B_neck', (0, .03, 1.05), (0, .03, 1.24), .115, bpy.data.materials['skin_B'], BRR)
+EAR = mat('earp', '#d8d8dc', .4)
+ell('B_earpiece', .022, (.235, -.0, .32), EAR, parent=HB)
+coil = [(.235 + .012 * math.cos(i * 1.3), .03 + .012 * math.sin(i * 1.3), .3 - .02 * i) for i in range(14)]
+curve_tube('B_coil', coil, .004, EAR, HB)
+SECM, _, _ = img_mat('secm', TEX['sec'], .55)
+for nm, y_, rz in (('B_secF', -.155, 0), ('B_secB', .225, math.pi)):
+    q = quad(nm, .32, .086, SECM, parent=BRR); q.location = (0, y_, 1.05 if nm == 'B_secF' else .95); q.rotation_euler = (0, 0, rz)
 B_OBJS = [o for o in bpy.data.objects if o.name.startswith('B_')] + [BRR]
 for o in B_OBJS:
     if o not in STAGE_OBJS: STAGE_OBJS.append(o)
@@ -309,7 +360,8 @@ def walker(name, key):
         ell(name + f'ew{s}', .07, (s * .11, -.235, .24), mat('ewhite', '#ffffff', .3), scale=(1, .5, 1.15), parent=body)
         ell(name + f'ep{s}', .038, (s * .11, -.27, .235), mat('epupil', '#16110f', .1), scale=(1, .5, 1.1), parent=body)
         if key == 'tired': ell(name + f'lid{s}', .075, (s * .11, -.245, .28), bm_, scale=(1.05, .55, .6), parent=body)
-    curve_tube(name + 'mouth', [(-.06, -.255, .11), (0, -.27, .08 if key != 'tired' else .12), (.06, -.255, .11)], .011, mat('mouthl', '#3a1414', .5), body)
+    smile = curve_tube(name + 'mouth', [(-.06, -.255, .11), (0, -.27, .08 if key != 'tired' else .12), (.06, -.255, .11)], .011, mat('mouthl', '#3a1414', .5), body)
+    frown = curve_tube(name + 'frown', [(-.06, -.255, .08), (0, -.27, .115), (.06, -.255, .08)], .011, mat('mouthl', '#3a1414', .5), body)
     legs = []
     for s in (-1, 1):
         hp = empty(name + f'hip{s}', (s * .13, 0, .18), parent=root)
@@ -321,7 +373,7 @@ def walker(name, key):
     pm, pimg, pe = img_mat(name + 'pm', TEX[key], 1.0)
     pq = quad(name + 'plac', .44, .275, pm, parent=body); pq.location = (0, -.285, -.06); pq.rotation_euler = (math.radians(-6), 0, 0)
     rbox(name + 'placb', (.47, .012, .3), (0, -.275, -.06), mat('placback', '#ffffff', .5), bev=.006, rot=(-6, 0, 0), parent=body)
-    pb = quad(name + 'placB', .44, .275, pm, parent=body); pb.location = (0, .285, -.06); pb.rotation_euler = (math.radians(6), 0, math.pi)   # sandwich board: readable from behind too
+    pb = quad(name + 'placB', .44, .275, pm, parent=body); pb.location = (0, .285, -.06); pb.rotation_euler = (math.radians(6), 0, math.pi)
     rbox(name + 'placbB', (.47, .012, .3), (0, .275, -.06), mat('placback', '#ffffff', .5), bev=.006, rot=(6, 0, 0), parent=body)
     for s in (-1, 1): capsule(name + f'strap{s}', (s * .2, -.27, .1), (s * .2, .27, .1), .012, mat('strap', '#3a2a20', .6), body)
     if key == 'best':
@@ -331,7 +383,11 @@ def walker(name, key):
     if key in ('good', 'best'):
         spm = emis(name + 'spm', '#fff6c8', 6.0)
         for j in range(5): sparks.append(ell(name + f'spark{j}', .018, (0, 0, 0), spm, parent=root))
-    WALK[name] = dict(root=root, body=body, legs=legs, arms=arms, key=key, pe=pe, sparks=sparks)
+    stars = []
+    if key == 'good':
+        stm = emis('dazestar', '#ffe14a', 5.0)
+        for j in range(3): stars.append(ell(name + f'daze{j}', .03, (0, 0, 0), stm, scale=(1, 1, .5), parent=body))
+    WALK[name] = dict(root=root, body=body, legs=legs, arms=arms, key=key, pe=pe, sparks=sparks, stars=stars, smile=smile, frown=frown)
 for nm, key in (('w_tired', 'tired'), ('w_good', 'good'), ('w_best', 'best'), ('w_cruise', 'cruise'), ('w_pop', 'popstar'), ('w_genius', 'genius'), ('w_tired2', 'tired')):
     walker(nm, key)
 ALLSTAGE = set(STAGE_OBJS) | {CLIPB} | set(CLIP_PARTS)
@@ -339,7 +395,6 @@ for o in list(STAGE_OBJS):
     for ch in o.children_recursive: ALLSTAGE.add(ch)
 # ---------- motion helpers ----------
 def path(pts, t):
-    """pts: [(time, x, y)], eased between keys; returns (position, speed)"""
     if t <= pts[0][0]: return Vector((pts[0][1], pts[0][2], 0)), 0.0
     for (t0, x0, y0), (t1, x1, y1) in zip(pts, pts[1:]):
         if t < t1:
@@ -351,24 +406,31 @@ def pose_walker(w, t, pos, yaw, speed, style='walk', hide=False):
     for o in [r] + list(r.children_recursive): o.hide_render = hide
     if hide: r.location = Vector((0, -9, 0)); return
     mv = min(1, speed / .6)
-    ph = t * (9 if style != 'tiptoe' else 4.5)
-    amp = mv * (.55 if style != 'tiptoe' else .8)
-    lift = abs(math.sin(ph)) * (.04 if style != 'tiptoe' else .09) * mv
+    fq = {'tiptoe': 4.5, 'sad': 4.0, 'skip': 7.0}.get(style, 9)
+    ph = t * fq; amp = mv * {'tiptoe': .8, 'sad': .35, 'skip': .7}.get(style, .55)
+    lift = abs(math.sin(ph)) * {'tiptoe': .09, 'sad': .015, 'skip': .16}.get(style, .04) * mv
     r.location = pos + Vector((0, 0, lift + (.05 if style == 'tiptoe' else 0) * mv)); r.rotation_euler = (0, 0, yaw)
     for j, lg in enumerate(w['legs']): lg.rotation_euler = (amp * math.sin(ph + j * math.pi), 0, 0)
     b = w['body']; b.rotation_euler = (0, .06 * math.sin(ph) * mv, 0); b.location.z = .42
     for j, a in enumerate(w['arms']): a.rotation_euler = (-amp * .8 * math.sin(ph + j * math.pi), 0, 0)
     if style == 'tiptoe':
         for j, a in enumerate(w['arms']): a.rotation_euler = (-.9, 0, (1 if j else -1) * .4)
+    if style == 'skip':
+        for j, a in enumerate(w['arms']): a.rotation_euler = (-.4, 0, (1 if j else -1) * (1.0 + .3 * math.sin(ph * 2)))
+    if style == 'sad':
+        b.rotation_euler = (.38, 0, 0); b.location.z = .36
+        for j, a in enumerate(w['arms']): a.rotation_euler = (.2, 0, (1 if j else -1) * -.25)
     if style == 'sneak': b.location.z = .34; b.rotation_euler = (.25, 0, 0)
     if style == 'waltz':
         r.rotation_euler = (0, 0, yaw + t * 9)
         for j, a in enumerate(w['arms']): a.rotation_euler = (-1.2, 0, (1 if j else -1) * 1.1)
     for j, sp in enumerate(w['sparks']):
         a = t * 3 + j * 1.256; sp.location = (.42 * math.cos(a), .42 * math.sin(a) * .6, .45 + .35 * math.sin(t * 4 + j))
+    for st_ in w['stars']: st_.hide_render = True
+    sad_face = style in ('sad', 'dazed'); w['frown'].hide_render = not sad_face; w['smile'].hide_render = sad_face
 def door_hide(p): return p.y > 1.72
 # ---------- the bouncer's pose ----------
-BSTAND_Z = .35 * BS
+BSTAND_Z = .35 * BSC.z
 SH0B = {s: CHR['B'][f'sh{s}'].location.copy() for s in (-1, 1)}
 B_CROSS = {-1: (.13, -.34, .93), 1: (-.13, -.37, .9)}
 LIFT = Vector((.72, .82, 1.05))
@@ -378,41 +440,40 @@ def set_barm(s, tgt):
     a = ik('B', s, tuple(round(x, 2) for x in tgt)); CHR['B'][f'sh{s}'].rotation_euler = (a[0], 0, a[1] * s); CHR['B'][f'el{s}'].rotation_euler = (a[2], 0, 0)
 def bouncer(t, st):
     hip = [CHR['B'][f'hip{s}'] for s in (-1, 1)]; kn = [CHR['B'][f'knee{s}'] for s in (-1, 1)]
-    pos = Vector((.85, 1.02, 0)); yaw = -1.28; walkph = None; arms = dict(B_CROSS); headp = (.05, 0, 0); shrug = 0.0; clip = False; ropeR = ROPE_HOOK.copy()
+    pos = Vector((.85, 1.02, 0)); yaw = -1.28; walkph = None; arms = dict(B_CROSS); headp = (.05, 0, 0); shrug = 0.0; clip = False; ropeR = ROPE_HOOK.copy(); lean = 0.0
     def place_root():
-        BRR.location = pos + Vector((0, 0, BSTAND_Z)); BRR.rotation_euler = (0, 0, yaw)
+        BRR.location = pos + Vector((0, 0, BSTAND_Z)); BRR.rotation_euler = (lean, 0, yaw)
     if st == 'C1':
-        stp = win(t, 15.6, 16.75, .25, .35)
-        pos = pos.lerp(Vector((.3, .7, 0)), win(t, 15.35, 16.9, .3, .3)); yaw = -1.28 + .65 * stp; place_root()
-        BRR.rotation_euler = (.22 * stp, 0, yaw)
-        u = win(t, 13.55, 14.95, .3, .35); ropeR = ROPE_HOOK.lerp(LIFT, u)
+        stp = win(t, 17.45, 19.05, .25, .35)
+        pos = pos.lerp(Vector((.3, .7, 0)), win(t, 17.15, 19.6, .3, .4)); yaw = -1.28 + .65 * win(t, 17.2, 19.6, .3, .4); lean = .22 * stp; place_root()
+        u = win(t, 14.9, 16.45, .3, .35); ropeR = ROPE_HOOK.lerp(LIFT, u)
         if u > .02: arms[1] = to_blocal(ropeR)
-        if stp > .02: arms[1] = to_blocal(Vector((.1, .45, .86)))                         # big hand on GOOD's head, holding it back
-        headp = (.12 * stp, 0, 0)
+        if stp > .02: arms[1] = to_blocal(Vector((.1, .4, .97)))                          # palm on top of its head
+        headp = (.12 * stp + .1 * math.sin(max(0, t - 15.2) * 9) * win(t, 15.2, 15.7, .1, .1), 0, 0)      # little nod to TIRED
     elif st == 'C2':
         place_root()
-        tossu = win(t, 20.1, 20.7, .1, .2)
-        if tossu > .02: arms[1] = to_blocal(Vector((.1, .5, 1.25 + .3 * clamp((t - 20.45) / .25))))
-        u = win(t, 21.05, 22.65, .3, .35); ropeR = ROPE_HOOK.lerp(LIFT, u)
+        tossu = win(t, 23.45, 24.05, .1, .2)
+        if tossu > .02: arms[1] = to_blocal(Vector((.1, .5, 1.25 + .3 * clamp((t - 23.8) / .25))))
+        u = win(t, 24.5, 26.45, .3, .35); ropeR = ROPE_HOOK.lerp(LIFT, u)
         if u > .02: arms[1] = to_blocal(ropeR)
     elif st == 'C3':
         place_root()
-        clip = win(t, 47.0, 48.35, .1, .3) > .3
+        clip = win(t, 51.3, 52.75, .1, .3) > .3
         if clip: arms[-1] = (-.05, -.42, 1.0); headp = (.35, 0, 0)
-        sc = win(t, 47.95, 48.45, .15, .2)
+        sc = win(t, 52.6, 53.15, .15, .2)
         if sc > .1: arms[1] = (.1, -.05, 1.62); headp = (.1, 0, .12)
-        u = win(t, 48.5, 51.0, .3, .3); ropeR = ROPE_HOOK.lerp(LIFT, u)
+        u = win(t, 53.2, 56.0, .3, .3); ropeR = ROPE_HOOK.lerp(LIFT, u)
         if u > .02 and sc <= .1: arms[1] = to_blocal(ropeR)
     elif st == 'C4':
-        if t > 61.45:
-            k = (t - 61.45) / 1.15; pos = Vector((.85 + 2.2 * k, 1.02 - .2 * k, 0)); yaw = 1.57; walkph = (t - 61.45) * 8
+        if t > 67.55:
+            k = (t - 67.55) / 1.1; pos = Vector((.85 + 2.2 * k, 1.02 - .2 * k, 0)); yaw = 1.57; walkph = (t - 67.55) * 8
         place_root()
-        shrug = win(t, 60.6, 61.25, .15, .2)
-        if t < 61.25: ropeR = LIFT.copy()
-        else: ropeR = LIFT.lerp(Vector((.5, .75, .03)), eio((t - 61.25) / .3))
+        ear = win(t, 66.05, 66.8, .2, .2); shrug = win(t, 66.85, 67.35, .15, .2)
+        ropeR = LIFT.copy() if t < 67.35 else LIFT.lerp(Vector((.5, .75, .03)), eio((t - 67.35) / .3))
+        if ear > .3: arms[-1] = (-.2, -.05, 1.5); headp = (0, .15, 0)                 # finger to the earpiece: "you're fired?"
         if shrug > .3: arms = {-1: (-.4, -.35, .95), 1: (.4, -.35, .95)}
-        elif t < 61.25: arms[1] = to_blocal(ropeR)
-        if t > 61.45: arms = {-1: (-.22, -.15, .7), 1: (.22, -.15, .7)}
+        elif t < 67.35: arms[1] = to_blocal(ropeR)
+        if t > 67.55: arms = {-1: (-.22, -.15, .7), 1: (.22, -.15, .7)}
     elif st == 'C5':
         return None, Vector((.5, .75, .03))
     elif st == 'END':
@@ -429,10 +490,8 @@ def bouncer(t, st):
     if clip:
         bpy.context.view_layer.update(); el = CHR['B']['el-1']; hand = el.matrix_world @ Vector((.14, -.29, -.155))
         fw = (BRR.matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized()
-        if st == 'END': face_dir = (fw * .95 + Vector((0, 0, .1))).normalized()     # board faces us
-        else: face_dir = (Vector((0, 0, 1)) * .75 - fw * .25).normalized()          # tilted up toward his face
-        q = (-face_dir).to_track_quat('Y', 'Z')
-        lift = Vector((0, 0, .21)) if st == 'END' else Vector((0, 0, .1))
+        face_dir = (fw * .95 + Vector((0, 0, .1))).normalized() if st == 'END' else (Vector((0, 0, 1)) * .75 - fw * .25).normalized()
+        q = (-face_dir).to_track_quat('Y', 'Z'); lift = Vector((0, 0, .21)) if st == 'END' else Vector((0, 0, .1))
         CLIPB.parent = None; CLIPB.matrix_world = Matrix.LocRotScale(hand + lift + face_dir * (.07 if st == 'END' else .03), q, Vector((1.25, 1.25, 1.25)))
         want = TEX['clipend'] if st == 'END' else TEX['clip']
         if CLIPIMG.image.filepath != want: CLIPIMG.image = bpy.data.images.load(want, check_existing=True)
@@ -445,6 +504,7 @@ def bface(t):
     for o, z0 in zip(MO['B'], MZ['B']): o.hide_render = not op; o.scale[2] = z0 * (.55 + .7 * a)
     MC['B'].hide_render = op; MC['B'].scale[2] = MCZ['B'] * -.6
     for e, z0 in zip(EYES['B'], EZ['B']): e.scale[2] = z0 * .7
+GOOD_SPOT = Vector((.08, .45, 0))
 # ---------- one stage beat ----------
 def stage_scene(t, st):
     for o in ALLSTAGE: o.hide_render = True
@@ -453,7 +513,7 @@ def stage_scene(t, st):
     for o in list(bpy.data.objects):
         if o.name.startswith('B_hair') or o.name.startswith('B_fringe') or o.name in ('B_mouth', 'B_teeth'): o.hide_render = True
     here, ropeR = bouncer(t, st)
-    if not here or (st == 'C4' and t > 62.45):
+    if not here or (st == 'C4' and t > 68.45):
         for o in B_OBJS: o.hide_render = True
         for o in [CLIPB] + CLIP_PARTS: o.hide_render = True
     else: bface(t)
@@ -467,39 +527,44 @@ def stage_scene(t, st):
         if not hidden: shown.add(n)
         return WALK[n]
     if st == 'C1':
-        go('w_tired', [(13.4, -1.8, -1.0), (14.3, -.05, .45), (15.05, 0, 1.9)])
-        if t >= 15.15:
-            w = go('w_good', [(15.15, -1.9, .3), (15.7, .08, .45)])
-            k = win(t, 15.7, 16.8, .2, .3); w['root'].location.y -= .05 * k; w['body'].rotation_euler = (.12 * k, 0, .1 * math.sin(t * 16) * k)
-            for j, lg in enumerate(w['legs']): lg.rotation_euler = (.6 * math.sin(t * 18 + j * math.pi) * k, 0, 0)   # little legs keep running on the spot
+        go('w_tired', [(14.45, -1.7, -1.9), (15.05, -.05, -1.15), (15.8, -.03, .45), (16.5, 0, 1.9)])
+        if t >= 16.2 and t < 19.05:
+            w = go('w_good', [(16.2, -1.5, -1.9), (16.8, .0, -1.1), (17.35, GOOD_SPOT.x, GOOD_SPOT.y)], 'skip' if t < 17.35 else 'walk')
+            k = win(t, 17.5, 19.0, .2, .3); w['root'].location.y -= .05 * k; w['body'].rotation_euler = (.12 * k, 0, .1 * math.sin(t * 16) * k)
+            for j, lg in enumerate(w['legs']): lg.rotation_euler = (.6 * math.sin(t * 18 + j * math.pi) * k, 0, 0)
+        elif t >= 19.05:
+            go('w_good', [(19.05, GOOD_SPOT.x, GOOD_SPOT.y - .05), (19.35, GOOD_SPOT.x, GOOD_SPOT.y - .05), (20.6, .02, .05)], 'sad', 0.0)
     elif st == 'C2':
-        go('w_tired', [(20.0, -1.5, -.8), (21.3, -.3, .25), (22.65, 0, 1.9)], 'waltz')
-        if t < 20.55: go('w_good', [(20.0, -.02, .42), (20.55, -.02, .42)])
-        else:                                                   # tossed out, lands on the sidewalk
-            k = clamp((t - 20.55) / .65); p = Vector((-.02, .42, 0)).lerp(Vector((-.72, -.42, 0)), k); p.z = 2.6 * k * (1 - k)
-            if k >= 1: p.z = .03 * abs(math.sin((t - 21.2) * 14)) * math.exp(-(t - 21.2) * 4)
-            w = WALK['w_good']; pose_walker(w, t, p, 0.0, 0.0); shown.add('w_good')
+        go('w_tired', [(23.25, -.25, -1.6), (24.6, -.15, .2), (26.4, 0, 1.9)], 'waltz')
+        if t < 24.05: go('w_good', [(23.25, -.02, .42), (24.05, -.02, .42)])
+        else:
+            k = clamp((t - 24.05) / .65); p = Vector((-.02, .42, 0)).lerp(Vector((-1.05, -.5, 0)), k); p.z = 2.6 * k * (1 - k)
+            if k >= 1: p.z = .03 * abs(math.sin((t - 24.7) * 14)) * math.exp(-(t - 24.7) * 4)
+            w = WALK['w_good']; pose_walker(w, t, p, -.66 if k >= 1 else .3, 0.0, 'dazed' if k >= 1 else 'walk'); shown.add('w_good')
             w['body'].rotation_euler = ((-.9 * k) if k < 1 else .3, 0, (k * 6.0) if k < 1 else .25)
             if k >= 1:
                 w['body'].location.z = .3; w['legs'][0].rotation_euler = (-1.4, 0, -.3); w['legs'][1].rotation_euler = (-1.4, 0, .3)
+                for j, s_o in enumerate(w['stars']):                                   # dazed: stars circle its head
+                    a = t * 5 + j * 2.09; s_o.hide_render = False; s_o.location = (.22 * math.cos(a), .22 * math.sin(a), .48)
     elif st == 'C3':
-        if t < 48.9:
-            w = go('w_good', [(47.3, -.02, .42), (48.9, -.02, .42)]); w['body'].rotation_euler = (0, 0, .25 * math.sin(t * 2.5))
-        else: go('w_good', [(48.9, -.02, .42), (50.0, .0, 1.55)], 'tiptoe')
+        if t < 53.5:
+            w = go('w_good', [(51.6, -.02, .42), (53.5, -.02, .42)]); w['body'].rotation_euler = (0, 0, .25 * math.sin(t * 2.5))
+        else: go('w_good', [(53.5, -.02, .42), (55.0, .0, 1.55)], 'tiptoe')
     elif st == 'C5':
-        T0 = 62.6
-        go('w_best', [(T0, -1.6, -1.1), (T0 + 1.1, -.05, .5), (T0 + 1.6, 0, 1.9)])
-        go('w_cruise', [(T0 + .15, 1.8, -1.3), (T0 + 1.2, .25, .35), (T0 + 1.75, .05, 1.9)])
-        go('w_pop', [(T0 + .35, -2.2, -.4), (T0 + 1.35, -.3, .5), (T0 + 2.0, -.05, 1.9)])
-        go('w_genius', [(T0 + .55, 2.2, -.5), (T0 + 1.6, .35, .5), (T0 + 2.2, .05, 1.9)])
-        go('w_tired2', [(T0 + .3, -1.0, -1.6), (T0 + 2.3, -.1, .55), (T0 + 2.5, -.05, .75)], 'sneak')
+        T0 = 68.6; S5 = 1.35
+        go('w_best', [(T0, -1.6, -2.0), (T0 + .7 * S5, -.15, -1.05), (T0 + 1.3 * S5, -.05, .5), (T0 + 1.75 * S5, 0, 1.9)])
+        go('w_cruise', [(T0 + .15, 1.8, -2.1), (T0 + .85 * S5, .2, -1.05), (T0 + 1.45 * S5, .15, .4), (T0 + 1.95 * S5, .05, 1.9)])
+        go('w_pop', [(T0 + .45, -2.2, -1.5), (T0 + 1.15 * S5, -.25, -1.0), (T0 + 1.75 * S5, -.2, .5), (T0 + 2.3 * S5, -.05, 1.9)])
+        go('w_genius', [(T0 + .75, 2.2, -1.6), (T0 + 1.45 * S5, .3, -1.0), (T0 + 2.0 * S5, .25, .5), (T0 + 2.6 * S5, .05, 1.9)])
+        go('w_tired2', [(T0 + 1.0, -1.2, -2.2), (T0 + 2.3, -.25, -1.1), (T0 + 3.6, -.1, .55), (T0 + 4.05, -.05, .9)], 'sneak')
         WALK['w_cruise']['pe'].inputs['Strength'].default_value = 1.0 + 1.6 * (math.sin(t * 22) > 0)
     for n, w in WALK.items():
         if n not in shown: pose_walker(w, t, None, 0, 0, hide=True)
-    NEON_E.inputs['Strength'].default_value = 2.2 * (.85 + .15 * math.sin(t * 3)) * (0.15 if (st == 'C4' and 61.3 < t < 61.42) else 1)
+    NEON_E.inputs['Strength'].default_value = 2.6 * (.85 + .15 * math.sin(t * 3)) * (0.15 if (st == 'C4' and 67.4 < t < 67.52) else 1)
 # ---------- cameras ----------
 HC0 = CHR['C']['head'].matrix_world.translation.copy() + Vector((0, 0, .21)); HT0 = CHR['T']['head'].matrix_world.translation.copy() + Vector((0, 0, .21))
 FWD = {k: (CHR[k]['root'].matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized() for k in 'TC'}
+def wpos(n): return WALK[n]['root'].matrix_world.translation.copy()
 def shot(name, k):
     if name == 'TWO': return Vector((0, -3.9, 1.45)) + Vector((0, .3 * k, 0)), Vector((0, 1.2, 1.12)), 30
     if name == 'TWO2': return Vector((-1.7, -3.2, 1.38)) + Vector((.35 * k, .35 * k, 0)), Vector((.25, 1.1, 1.12)), 32
@@ -507,24 +572,37 @@ def shot(name, k):
         c = name in ('MEDC', 'PUSHC', 'CLOSEC'); h, sx = (HC0, .45) if c else (HT0, -.45); fw = FWD['C' if c else 'T']
         d = {'MED': 3.2 - .4 * k, 'PUS': 3.1 - .65 * k, 'CLO': 1.6 - .15 * k}[name[:3]]
         return h + fw * d + Vector((sx * d / 3.2, 0, -.05)), h + Vector((0, 0, -.3 * d / 3.2 + (.1 * k if name[:4] == 'PUSH' else 0))), 38
+    if name == 'INHEAD':                                           # push into Sam's forehead
+        bpy.context.view_layer.update(); hc = CHR['C']['head'].matrix_world.translation + Vector((0, 0, .3)); fw = FWD['C']
+        u = k ** 2.2; p0 = HC0 + fw * 2.8 + Vector((.4, 0, -.05)); p1 = hc + fw * .02
+        return p0.lerp(p1, u), (HC0 + Vector((0, 0, -.25))).lerp(hc, min(1, k * 1.6)), 38 - 16 * u
     if name == 'BOARDN': return Vector((.08, WALL_Y - 3.95 + .3 * k, BZ - .45)), Vector((0, WALL_Y, BZ - .42)), 24
     if name == 'BOARDC': return Vector((.05, WALL_Y - 2.9 + .2 * k, BZ - .3)), Vector((0, WALL_Y, BZ - .32)), 24
     if name == 'SIGH': h = HT0; return h + FWD['T'] * (1.9 - .3 * k) + Vector((-.25, 0, 0)), h + Vector((0, 0, -.1)), 48
     S = SC_
-    if name == 'K_WIDE': return S + Vector((-.3 + .15 * k, -3.6 + .4 * k, 1.35)), S + Vector((0, .8, 1.15)), 24
-    if name == 'K_LOWB': return S + Vector((-1.35, -1.45 + .15 * k, .6)), S + Vector((.2, .7, 1.3)), 22
+    if name == 'K_WIDE':                                           # out of the neon sign, back to the whole club door
+        u = eio(k / .45); p0 = S + Vector((0, .5, 3.02)); t0 = S + Vector((0, 1.88, 3.0)); p1 = S + Vector((-.3 + .15 * k, -3.6 + .3 * k, 1.45)); t1 = S + Vector((0, .8, 1.25))
+        p = p0.lerp(p1, u); p.z = p0.z + (p1.z - p0.z) * u ** 2.2                        # back first, then down: clears the canopy
+        return p, t0.lerp(t1, u), 30 - 6 * u
+    if name == 'K_GOOD':                                           # low, in front: YOU LOOK GOOD skipping up the carpet, bouncer waiting
+        g = wpos('w_good'); return S + Vector((.3, -3.6 + .4 * k, .6)), (g + Vector((0, 0, .5))).lerp(S + Vector((.2, .8, 1.2)), .2), 30
+    if name == 'K_LOWB': return S + Vector((-.3, -1.95 + .1 * k, .62)), S + Vector((.15, .6, 1.15)), 22
     if name == 'K_TOSS': return S + Vector((.75 - .25 * k, -3.45, 1.45)), S + Vector((-.2, .35, .95)), 22
-    if name == 'K_TIPTOE': return S + Vector((1.6 - .3 * k, -2.3 + .3 * k, 1.25)), S + Vector((.05, .85, 1.0)), 26
-    if name == 'K_LEAVE': return S + Vector((-.5 + .4 * k, -3.1, 1.4)), S + Vector((.55 + .5 * k, .9, 1.15)), 24
-    if name == 'K_FLOOD': return S + Vector((-.15, -3.7 + .3 * k, 1.9)) + Vector((.02 * math.sin(k * 40), 0, .02 * math.cos(k * 37))), S + Vector((0, .5, .75)), 22
-    if name == 'E_LIST':                                          # close on his clipboard, then back to him at the door
+    if name == 'K_DAZED': return S + Vector((-2.55 + .1 * k, -2.45 + .1 * k, .75)), S + Vector((-.85, -.3, .6)), 28
+    if name == 'K_CLIP': return S + Vector((-.6, -1.3, 1.05)) + Vector((.1 * k, .15 * k, 0)), S + Vector((.45, .9, 1.55)), 24
+    if name == 'K_TIPTOE': return S + Vector((-.25 + .1 * k, -2.6 + .3 * k, .95)), S + Vector((.05, .95, .9)), 26
+    if name == 'K_LEAVE': return S + Vector((-.5 + .4 * k, -3.1, 1.4)), S + Vector((.55 + .5 * k, .9, 1.25)), 24
+    if name == 'K_FLOOD': return S + Vector((-.15, -3.7 + .3 * k, 1.9)) + Vector((.02 * math.sin(k * 40), 0, .02 * math.cos(k * 37))), S + Vector((0, .5, .8)), 22
+    if name == 'K_FLOOD2': return S + Vector((.35, -2.6 + .3 * k, .45)), S + Vector((-.05, .9, .75)), 22
+    if name == 'E_LIST':
         bpy.context.view_layer.update(); cp = CLIPB.matrix_world.translation; nrm = (CLIPB.matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized()
-        u = eio((k - .38) / .3); p0 = cp + nrm * 1.08; p1 = S + Vector((-.25, -3.0, 1.45)); t1 = S + Vector((.2, .9, 1.35))
+        u = eio((k - .38) / .3); p0 = cp + nrm * 1.08; p1 = S + Vector((-.25, -3.0, 1.5)); t1 = S + Vector((.2, .9, 1.45))
         return p0.lerp(p1, u), cp.lerp(t1, u), 40 - 14 * u
     raise KeyError(name)
-CUTS = [(0, 'MEDC'), (1.9, 'TWO'), (3.8, 'MEDT'), (5.4, 'MEDC'), (8.4, 'MEDT'), (11.8, 'MEDC'), (13.4, 'K_WIDE'), (15.2, 'K_LOWB'), (17.0, 'MEDT'),
-        (20.0, 'K_TOSS'), (22.9, 'MEDC'), (24.7, 'PUSHT'), (29.6, 'BOARDN'), (32.8, 'BOARDC'), (36.4, 'PUSHC'), (40.6, 'MEDT'), (44.2, 'TWO2'),
-        (47.3, 'K_TIPTOE'), (50.0, 'MEDT'), (53.6, 'CLOSEC'), (55.6, 'MEDT'), (58.2, 'MEDC'), (60.5, 'K_LEAVE'), (62.6, 'K_FLOOD'), (65.1, 'SIGH')]
+CUTS = [(0, 'MEDC'), (1.9, 'TWO'), (3.8, 'MEDT'), (5.4, 'MEDC'), (8.4, 'MEDT'), (11.8, 'MEDC'), (13.2, 'INHEAD'), (14.1, 'K_WIDE'), (16.3, 'K_GOOD'), (17.45, 'K_LOWB'),
+        (20.3, 'MEDT'), (23.25, 'K_TOSS'), (25.2, 'K_DAZED'), (27.15, 'MEDC'), (29.0, 'PUSHT'), (33.9, 'BOARDN'), (37.1, 'BOARDC'), (40.7, 'PUSHC'), (44.9, 'MEDT'),
+        (48.5, 'TWO2'), (51.6, 'K_CLIP'), (53.15, 'K_TIPTOE'), (55.25, 'MEDT'), (59.1, 'CLOSEC'), (61.1, 'MEDT'), (63.7, 'MEDC'), (66.0, 'K_LEAVE'), (68.6, 'K_FLOOD'),
+        (70.7, 'K_FLOOD2'), (72.65, 'SIGH')]
 if os.environ.get('CUTS_OVR'): CUTS = [tuple(c) for c in json.loads(os.environ['CUTS_OVR'])]
 TSHIFT = float(os.environ.get('TSHIFT', '0'))
 def shot_at(t):
@@ -534,7 +612,7 @@ def shot_at(t):
     return name, t0, t1
 def set_cam(t):
     name, t0, t1 = shot_at(t); bpy.context.view_layer.update()
-    k = (t - t0) / max(.1, t1 - t0); ke = eio(k) if name != 'E_LIST' else k
+    k = (t - t0) / max(.1, t1 - t0); ke = eio(k) if name not in ('E_LIST', 'INHEAD', 'K_WIDE') else k
     p, tg, lens = shot(name, ke); look(cam, p, tg); cam_d.lens = lens
     return name
 def lip(i, t):
