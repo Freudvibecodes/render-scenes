@@ -359,7 +359,7 @@ def shot(name, k):
     if name == 'G_B': return orbit(3.3 - .35 * k, math.radians(58 - 6 * k), 1.45, G0)[0], G0 + Vector((0, .15, .2)), 32
     raise KeyError(name)
 CUTS = [(0, 'SLAM'), (2.2, 'PULL'), (4.3, 'MEDT'), (9.4, 'MEDC'), (11.62, 'BOARDN'), (15.42, 'GRID'),
-        (24.6, 'G_WIDE'), (28.6, 'G_ORBIT'), (30.75, 'G_LOW'), (32.85, 'G_PUSH'), (37.42, 'MEDC'), (43.62, 'ZOOM'), (44.6, 'FREEZE'),
+        (24.6, 'G_WIDE'), (28.6, 'G_ORBIT'), (30.75, 'G_LOW'), (32.85, 'G_PUSH'), (37.42, 'MEDT'), (43.62, 'ZOOM'), (44.6, 'FREEZE'),
         (47.5, 'TWO'), (51.9, 'G_A'), (56.1, 'G_B'), (60.25, 'MEDC'), (64.62, 'SIGH')]
 def shot_at(t):
     i = 0
