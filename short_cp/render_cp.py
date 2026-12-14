@@ -3,10 +3,11 @@ import os, subprocess, time, glob, json
 HERE = os.path.dirname(os.path.abspath(__file__)); W = '/workspace'; PY = f'{W}/py13/bin/python'
 if not os.path.exists(PY):
     subprocess.run('pip install -q uv && uv venv -p 3.13 /workspace/py13 && uv pip install -q --python /workspace/py13/bin/python bpy zstandard pillow numpy imageio-ffmpeg', shell=True, check=True)
+NG = max(1, len(subprocess.run('nvidia-smi -L', shell=True, capture_output=True, text=True).stdout.strip().splitlines()))
 N = int(json.load(open(os.path.join(HERE, 'tl_cp.json')))['total'] * 24)
 def launch(i, frames, out, extra={}):
     os.makedirs(out, exist_ok=True)
-    env = dict(os.environ, ENGINE='CYCLES_GPU', GPU_INDEX=str(i), SCALE='1', SAMPLES='16', FPS='24', OUTDIR=out, BOARD_PNG=f'{W}/board_{i}{len(extra)}.png', FRAMES=','.join(map(str, frames)), **extra)
+    env = dict(os.environ, ENGINE='CYCLES_GPU', GPU_INDEX=str(i % NG), SCALE='1', SAMPLES='16', FPS='24', OUTDIR=out, BOARD_PNG=f'{W}/board_{i}{len(extra)}.png', FRAMES=','.join(map(str, frames)), **extra)
     return subprocess.Popen([PY, os.path.join(HERE, 'anim_cp.py')], env=env, stdout=open(f'{W}/log_{i}_{len(extra)}.txt', 'w'), stderr=subprocess.STDOUT)
 END = dict(STAGE_OVR='{"END": [300.0, 303.6]}', CUTS_OVR='[[0, "MEDC"], [300.0, "E_LIST"], [303.6, "MEDC"]]', TSHIFT='-300')
 t0 = time.time(); half = N // 2
