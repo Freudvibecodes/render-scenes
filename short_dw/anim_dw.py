@@ -109,7 +109,7 @@ def gestures(k, t):
         if gy: add('bar', 1.0); return w
         add('slam', win(t, -1, .55, .1, .45)); add('cross', win(t, 2.15, 7.6, .35, .4)); add('hands_lap', win(t, 9.4, 11.6, .3, .4))
         add('shrug', during(t, 'W02', 0, 1.0) * .8)
-        fi = win(t, 43.62, 46.3, .08, .9); add('point', fi)
+        fi = win(t, 44.85, 46.6, .08, .7); add('point', fi)
         add('hands_lap', max(during(t, 'W06', 0, 1.0), win(t, 46.6, 51.8, .4, .4)))
         add('palm', during(t, 'W10', .15, 1.2))
     else:
@@ -163,7 +163,7 @@ def head_target(k, t):
     pitch += nods(k, t)
     if k == 'C':
         sl = win(t, -1, .7, .1, .4); yaw += (-.1 - yaw) * sl; pitch += .25 * sl          # looking down at the slammed sheet
-        sh = win(t, 37.6, 43.4, .5, .3); yaw += -.25 * sh * (.6 + .4 * math.sin(t * .9)); pitch += .1 * sh   # avoids eye contact
+        sh = win(t, 37.6, 44.6, .5, .3); yaw += -.25 * sh * (.6 + .4 * math.sin(t * .9)); pitch += .1 * sh   # avoids eye contact
         oh = win(t, 46.6, 47.6, .1, .4); pitch += .12 * oh
         tilt += .04 * math.sin(t * .7 + 2)
     else:
@@ -212,7 +212,7 @@ def face(k, t):
     else: acc = [a / tot for a in acc]
     gy = gym_at(t)
     if k == 'C':
-        fz = win(t, 44.55, 46.6, .05, .3)                                          # frozen mid-point, eyes wide
+        fz = win(t, 46.07, 46.65, .05, .3)                                          # frozen mid-point, eyes wide
         acc = [acc[0] * (1 - fz) + 1.2 * fz, acc[1] * (1 - fz) + .7 * fz, acc[2] * (1 - fz)]
         if gy:
             st = win(t, 53.3, 57.8, .3, .3) + .6 * win(t, 32.9, 35.5, .3, .2); pr = win(t, 58.2, 61.5, .3, .3); wh = win(t, 35.6, 37.4, .05, .3)
@@ -313,8 +313,8 @@ def place(t):
     if not gy:
         CL.parent, CL.location, CL.rotation_euler = CL0[0], CL0[1].copy(), CL0[2].copy(); TH.parent, TH.location, TH.rotation_euler = TH0[0], TH0[1].copy(), TH0[2].copy()
         for o in hipC + knC + hipT + knT: o.rotation_euler = (0, 0, 0)
-        lean = .32 * win(t, -1, .6, .1, .45) + .2 * win(t, 2.1, 4.2, .3, .4) + .22 * win(t, 43.62, 46.3, .06, .9) + .12 * during(t, 'W10', .1, 1.1)
-        rise = .1 * win(t, 43.62, 46.3, .06, .9)
+        lean = .32 * win(t, -1, .6, .1, .45) + .2 * win(t, 2.1, 4.2, .3, .4) + .22 * win(t, 44.85, 46.6, .06, .7) + .12 * during(t, 'W10', .1, 1.1)
+        rise = .1 * win(t, 44.85, 46.6, .06, .7)
         CL.rotation_euler = (CL0[2][0] + lean, CL0[2][1], CL0[2][2]); CL.location = CL0[1] + Vector((0, -.12 * lean, rise))
         TH.rotation_euler = (TH0[2][0] - .08 * win(t, SLAP + .03, SLAP + .3, .04, .5) + .06 * during(t, 'W01', 0, 1.0), TH0[2][1], TH0[2][2])
         return
@@ -346,7 +346,7 @@ def shot(name, k):
     if name == 'BOARDN':
         return Vector((-.2, -1.2, 1.55)) + Vector((.1 * k, .25 * k, 0)), Vector((.53, 1.71, 1.9)), 20
     if name == 'ZOOM':
-        h = HC0; fw = FWD['C']; return h + fw * 2.4 + Vector((.3, 0, 0)), h + Vector((0, 0, -.1)), 34 + 20 * eio(k * 6)
+        h = HC0; fw = FWD['C']; return h + fw * 2.4 + Vector((.3, 0, 0)), h + Vector((0, 0, -.1)), 34 + 20 * eio(k * 5)
     if name == 'FREEZE':
         h = HC0; fw = FWD['C']; return h + fw * (2.4 + 1.0 * k) + Vector((.3, 0, -.05 * k)), h + Vector((0, 0, -.1 - .15 * k)), 54 - 18 * k
     if name == 'SIGH':
@@ -359,7 +359,7 @@ def shot(name, k):
     if name == 'G_B': return orbit(3.3 - .35 * k, math.radians(58 - 6 * k), 1.45, G0)[0], G0 + Vector((0, .15, .2)), 32
     raise KeyError(name)
 CUTS = [(0, 'SLAM'), (2.2, 'PULL'), (4.3, 'MEDT'), (9.4, 'MEDC'), (11.62, 'BOARDN'), (15.42, 'GRID'),
-        (24.6, 'G_WIDE'), (28.6, 'G_ORBIT'), (30.75, 'G_LOW'), (32.85, 'G_PUSH'), (37.42, 'MEDT'), (43.62, 'ZOOM'), (44.6, 'FREEZE'),
+        (24.6, 'G_WIDE'), (28.6, 'G_ORBIT'), (30.75, 'G_LOW'), (32.85, 'G_PUSH'), (37.42, 'MEDT'), (44.82, 'ZOOM'), (46.07, 'FREEZE'),
         (47.5, 'TWO'), (51.9, 'G_A'), (56.1, 'G_B'), (60.25, 'MEDC'), (64.62, 'SIGH')]
 def shot_at(t):
     i = 0
@@ -398,13 +398,13 @@ def pose(t):
         A = [arm_angles(k, t - .06 * j) for j in range(3)] if not gy else [arm_angles(k, t)] * 3
         lift = 0.0
         if k == 'T': lift += .03 * math.sin(clamp((t - SIGH0) / .4) * math.pi / 2) * (1 - eio((t - (SIGH0 + .4)) / .4)) - .012 * win(t, SIGH0 + .5, s_('W11') + .4, .3, .5)
-        if k == 'C': lift += .03 * win(t, -1, .45, .1, .3) + .03 * win(t, 43.62, 44.6, .05, .3)
+        if k == 'C': lift += .03 * win(t, -1, .45, .1, .3) + .03 * win(t, 44.85, 45.8, .05, .3)
         for s in (-1, 1):
             sx, sz, ex = [sum(a[s][j] for a in A) / 3 for j in range(3)]
             CHR[k][f'sh{s}'].rotation_euler = (sx, 0, sz * s); CHR[k][f'el{s}'].rotation_euler = (ex, 0, 0)
             CHR[k][f'sh{s}'].location = SH0[k][s] + Vector((0, 0, lift))
         a = talk(k, t) if speaking(k, t) else 0.0
-        if k == 'C' and win(t, 44.55, 46.6, .02, .05) > .5: a = .55                    # mouth frozen open mid-"FI-"
+        if k == 'C' and win(t, 46.07, 46.62, .02, .05) > .5: a = .55                    # mouth frozen open mid-"FI-"
         if k == 'C' and gy: a = max(a, .45 * win(t, 53.6, 57.4, .3, .3) * (.6 + .4 * math.sin(t * 6)))   # straining
         if k == 'T' and gy: a = max(a, .5 * win(t, 35.6, 37.0, .05, .2))                       # whistle
         op = a > .12
@@ -412,7 +412,7 @@ def pose(t):
         MC[k].hide_render = op
         sad = win(t, SIGH0, e_('W11') + .6, .3, .4) if k == 'T' else .4 * during(t, 'W06', 0, 1.0)
         MC[k].scale[2] = MCZ[k] * (1 - 1.3 * sad)
-        lid, braise, bang = face(k, t); bl = blink(k, t) if win(t, 44.55, 46.6, .02, .05) < .5 or k == 'T' else 0.0
+        lid, braise, bang = face(k, t); bl = blink(k, t) if win(t, 46.07, 46.62, .02, .05) < .5 or k == 'T' else 0.0
         for e, z0 in zip(EYES[k], EZ[k]): e.scale[2] = z0 * max(.08, min(1.25, lid) * (1 - bl))
         for g_ in GLINT[k]: g_.hide_render = bl > .5 or lid < .4
         for j, b in enumerate(BROWS[k]):
