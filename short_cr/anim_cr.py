@@ -14,6 +14,9 @@ LINES = TLJ['lines']; LN = {l['id']: l for l in LINES}; TOTAL = TLJ['total']; EV
 board.draw(0.0, LN, os.environ['BOARD_PNG'])
 TD = os.path.join(os.environ.get('OUTDIR', '/tmp'), f'tex_{os.getpid()}'); os.makedirs(TD, exist_ok=True)
 TEX = {k: os.path.join(TD, k + '.png') for k in ('reel', 'sign', 'dep', 'f_typing', 'f_charge', 'f_msg', 'f_notif', 'chat', 'window', 'gate', 'ha')}
+END_MODE = bool(os.environ.get('END_MODE'))
+if END_MODE: propspg.SYMS = ['FOLLOW', 'LIKE', 'COMMENT', 'NOTHING', 'REPLY!', 'SEEN']
+TEX['sign2'] = os.path.join(TD, 'sign2.png'); propspg.sign(TEX['sign2'], 'JACKPOT!')
 propspg.reel_strip(TEX['reel']); propspg.sign(TEX['sign']); propspg.departures(TEX['dep'])
 for k in ('typing', 'charge', 'msg', 'notif'): propspg.friend_screen(TEX['f_' + k], k)
 propspg.window(TEX['window']); propspg.gate(TEX['gate']); propspg.ha(TEX['ha'])
@@ -86,6 +89,7 @@ def stage_at(t):
 TAPS = [.25, 1.05, 1.85, 2.65, 3.45, 4.25, 6.4, 7.3, 21.5, 23.0, 29.5, 30.6, 58.0, 71.6, 72.3, 73.0, 73.7, 74.4]
 PULLS = [(tp, [propspg.SYMS[i] for i in ix]) for tp, ix in ((42.75, (1, 0, 0)), (45.35, (4, 4, 4)), (49.85, (0, 2, 0)), (50.6, (0, 0, 1)), (51.3, (2, 0, 0)))]
 JACK = 46.55
+if END_MODE: PULLS = [(200.3, ['FOLLOW', 'LIKE', 'COMMENT'])]; JACK = 201.45
 GROW0, GROW1 = 39.6, 41.55
 # ---------- arms ----------
 G = {'C': {'hands_lap': {-1: (-.05, -.38, .74), 1: (.07, -.38, .74)}, 'phone_hold': {-1: (-.1, -.44, .93)}, 'phone_up': {-1: (-.05, -.5, 1.08)},
@@ -470,6 +474,9 @@ def place(t):
             b.node_tree.nodes['Emission'].inputs['Strength'].default_value = 2.0 + 3.0 * chase * (1 - jk) + 9.0 * flash * jk
         SLOTL[0].data.energy = 12 + 45 * jk * (.5 + .5 * math.sin(t * 28)); SLOTL[1].data.energy = 8 + 45 * jk
         SGE.inputs['Strength'].default_value = 1.6 + 2.5 * jk * (.5 + .5 * math.sin(t * 20))
+        if END_MODE:
+            want = TEX['sign2'] if t >= JACK else TEX['sign']
+            if SGIMG.image.filepath != want: SGIMG.image = bpy.data.images.load(want, check_existing=True)
         for c, p0, v, d, spn in COINS:
             tt = t - (JACK + .05 + d * .6)
             c.hide_render = not (0 <= tt < 1.5)
@@ -605,6 +612,10 @@ def shot(name, k):
     if name == 'S_WIDE':                                          # from the reels, pull back to the machine and Sam
         p0 = SC_ + Vector((-.12, .45, 1.32)); t0 = SC_ + Vector((0, 1.09, 1.3)); p1 = SC_ + Vector((-2.0, .05, 1.5)); t1 = SC_ + Vector((.15, .8, 1.25))
         u = 1 - (1 - min(1, k * 2.2)) ** 3; return p0.lerp(p1, u), t0.lerp(t1, u), 30 + 8 * (1 - u)
+    if name == 'E_SLOT':                                          # close on the reels, then pull back for the jackpot
+        u = eio((k - .4) / .22); p0 = SC_ + Vector((-.02, -.95 + .12 * min(k, .4), 1.31)); t0 = SC_ + Vector((-.02, 1.0, 1.3))
+        p1 = SC_ + Vector((-.3, -2.15, 1.25)); t1 = SC_ + Vector((-.05, 1.2, 1.12))
+        return p0.lerp(p1, u), t0.lerp(t1, u), 30 - 4 * u
     if name == 'S_JACK': return SC_ + Vector((-.55, -.35, .55)) + Vector((0, .15 * k, 0)), SC_ + Vector((0, 1.1, 1.62)), 24
     if name == 'S_EYES':
         hc = CHR['C']['head'].matrix_world.translation + Vector((0, 0, .21)); fw = (CL.matrix_world.to_3x3() @ Vector((0, -1, 0))); fw.z = 0; fw.normalize()
