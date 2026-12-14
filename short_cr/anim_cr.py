@@ -13,9 +13,10 @@ TLJ = json.load(open(os.path.join(HERE, 'tl_cr.json'))); LIPS = json.load(open(o
 LINES = TLJ['lines']; LN = {l['id']: l for l in LINES}; TOTAL = TLJ['total']; EV = TLJ['events']; SIGH0, SIGH1 = EV['sigh']
 board.draw(0.0, LN, os.environ['BOARD_PNG'])
 TD = os.path.join(os.environ.get('OUTDIR', '/tmp'), f'tex_{os.getpid()}'); os.makedirs(TD, exist_ok=True)
-TEX = {k: os.path.join(TD, k + '.png') for k in ('reel', 'sign', 'dep', 'f_typing', 'f_charge', 'f_msg', 'chat')}
+TEX = {k: os.path.join(TD, k + '.png') for k in ('reel', 'sign', 'dep', 'f_typing', 'f_charge', 'f_msg', 'f_notif', 'chat', 'window', 'gate', 'ha')}
 propspg.reel_strip(TEX['reel']); propspg.sign(TEX['sign']); propspg.departures(TEX['dep'])
-for k in ('typing', 'charge', 'msg'): propspg.friend_screen(TEX['f_' + k], k)
+for k in ('typing', 'charge', 'msg', 'notif'): propspg.friend_screen(TEX['f_' + k], k)
+propspg.window(TEX['window']); propspg.gate(TEX['gate']); propspg.ha(TEX['ha'])
 propspg.chat(0, 0).save(TEX['chat'])
 sys.argv = ['scene.py', 'WIDE', '/tmp/_x.png', SCALE, SAMPLES]
 exec(compile(open(os.path.join(HERE, 'scene.py')).read(), 'scene.py', 'exec'))
@@ -77,6 +78,7 @@ def ik(k, s, tgt):
 # ---------- key times ----------
 STAGE = {'FROWN': (10.05, 11.6), 'LAUGH': (11.6, 13.35), 'AIR': (13.35, 15.4), 'SLOT': (41.55, 52.0),
          'DRIVE': (61.85, 62.55), 'CHARGE': (62.55, 63.25), 'SHOWER': (63.25, 63.95), 'TYPE': (63.95, 64.6)}
+if os.environ.get('STAGE_OVR'): STAGE = {k: tuple(v) for k, v in json.loads(os.environ['STAGE_OVR']).items()}
 def stage_at(t):
     for k, (a, b) in STAGE.items():
         if a <= t < b: return k
@@ -207,8 +209,8 @@ def face(k, t):
     return acc
 def friend_face(t):
     st = stage_at(t)
-    if st == 'FROWN': return [.72, -.35, -.8]
-    if st == 'LAUGH': return [.4, .45, .2]
+    if st == 'FROWN': k = stage_k(t); return [.95 - .4 * eio((k - .4) / .3), 0, 0]
+    if st == 'LAUGH': return [.3, .55, .2]
     if st == 'AIR': return [1.05, .6, .1]
     if st == 'SHOWER': return [.08, .5, .2]
     if st == 'TYPE': return [.8, .2, .5]
@@ -307,14 +309,40 @@ def person(name, loc, col, keys):
     for s in (-1, 1): add(keys, capsule(name + f'a{s}', (s * .2, 0, .95), (s * .3, -.15, .6), .06, m, root))
     return root, hd
 EX1 = person('ex1', (-.62, .85, 0), '#4f9a6a', 'LAUGH'); EX2 = person('ex2', (.62, .9, 0), '#e0a23a', 'LAUGH')
+bpy.data.objects['ex1a1'].hide_render = True; SCN['LAUGH'].remove(bpy.data.objects['ex1a1'])
+add('LAUGH', capsule('ex1point', (.2, 0, .95), (.5, -.42, 1.12), .06, bpy.data.materials['ex1m'], EX1[0]))
+def alpha_img_mat(name, path, strength):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree
+    for n in list(nt.nodes): nt.nodes.remove(n)
+    o = nt.nodes.new('ShaderNodeOutputMaterial'); e = nt.nodes.new('ShaderNodeEmission'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mx = nt.nodes.new('ShaderNodeMixShader')
+    im = nt.nodes.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(path, check_existing=False); im.extension = 'CLIP'
+    nt.links.new(im.outputs['Color'], e.inputs['Color']); e.inputs['Strength'].default_value = strength
+    nt.links.new(im.outputs['Alpha'], mx.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(e.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], o.inputs[0]); return m
+HAM = alpha_img_mat('ham', TEX['ha'], 1.4)
+HAS = []
+for i, (x_, z_, d_) in enumerate(((-.42, 2.05, .1), (.44, 2.2, .45), (0.0, 2.45, .8))):
+    q = add('LAUGH', quad(f'ha{i}', .5, .3, HAM, parent=STG)); q.location = (x_, .5, z_); HAS.append((q, Vector((x_, .5, z_)), d_))
 SUIT = mat('suit', '#c2453b', .45, coat=.4)
-add('AIR', rbox('suitcase', (.42, .22, .58), (.48, .45, .33), SUIT, bev=.04, parent=STG)); add('AIR', capsule('suit_h', (.48, .45, .62), (.48, .45, .95), .012, mat('chrome', '#c8ccd2', .2, metal=1), STG))
-for x_ in (.3, .66): add('AIR', ell(f'wheel{x_}', .035, (x_, .45, .03), mat('rub2', '#1c1d22', .6), parent=STG))
+CHROME = mat('chrome', '#c8ccd2', .2, metal=1)
+add('AIR', rbox('suitcase', (.26, .42, .58), (.36, .5, .33), SUIT, bev=.04, parent=STG))
+for y_ in (.45, .55): add('AIR', capsule(f'suit_h{y_}', (.36, y_, .62), (.36, y_, .94), .011, CHROME, STG))
+add('AIR', capsule('suit_grip', (.36, .44, .95), (.36, .56, .95), .016, mat('gripm', '#1c1d22', .5), STG))
+for y_ in (.33, .67): add('AIR', ell(f'wheel{y_}', .035, (.36, y_, .03), mat('rub2', '#1c1d22', .6), parent=STG))
+WINM, _, _, _ = img_mat('winm', TEX['window'], 1.3)
+WIN = add('AIR', quad('airwin', 3.6, 2.25, WINM, parent=STG)); WIN.location = (0, 2.12, 1.25)
+add('AIR', rbox('winsill', (3.7, .12, .08), (0, 2.08, .1), mat('sillm', '#3a414c', .5), bev=.01, parent=STG))
+GTM, _, _, _ = img_mat('gatem', TEX['gate'], 1.4)
+GT = add('AIR', quad('gatesign', .64, .24, GTM, parent=STG)); GT.location = (1.05, 1.55, 2.15)
+for x_ in (.8, 1.3): add('AIR', capsule(f'gcable{x_}', (x_, 1.56, 2.27), (x_, 1.56, 3.4), .005, CHROME, STG))
+SEATM = mat('seatb', '#3f6fa3', .5)
+for i in range(4):
+    x_ = -1.85 + .52 * i; add('AIR', rbox(f'gs{i}', (.46, .44, .07), (x_, 1.3, .45), SEATM, bev=.03, parent=STG)); add('AIR', rbox(f'gb{i}', (.46, .07, .45), (x_, 1.5, .72), SEATM, bev=.03, parent=STG))
+add('AIR', rbox('gbeam', (2.2, .08, .06), (-1.07, 1.35, .35), CHROME, bev=.01, parent=STG))
+for x_ in (-1.95, -.25): add('AIR', capsule(f'gleg{x_}', (x_, 1.35, .35), (x_, 1.35, 0), .025, CHROME, STG))
 DM, _, _, _ = img_mat('depm', TEX['dep'], 1.2)
-DEP = add('AIR', quad('departures', 1.7, .85, DM, parent=STG)); DEP.location = (-.85 - .04 * math.sin(math.radians(12)), 1.85, 2.05); DEP.rotation_euler = (0, 0, math.radians(12))
-add('AIR', rbox('dep_frame', (1.78, .06, .93), (-.85, 1.93, 2.05), mat('depf', '#22262e', .5), bev=.01, rot=(0, 0, 12), parent=STG))
-add('AIR', capsule('dep_post', (-.85, 1.95, 0), (-.85, 1.95, 1.6), .03, mat('depp', '#5c6470', .4, metal=.5), STG))
-for i in range(4): add('AIR', rbox(f'gate_seat{i}', (.45, .45, .08), (1.25 + .5 * i * 0, 1.2 + .5 * i, .45), mat('seatb', '#3f6fa3', .5), bev=.03, parent=STG))
+DEP = add('AIR', quad('departures', 1.4, .7, DM, parent=STG)); DEP.location = (-.75, 1.6, 2.2)
+add('AIR', rbox('dep_frame', (1.48, .06, .78), (-.75, 1.64, 2.2), mat('depf', '#22262e', .5), bev=.01, parent=STG))
+for x_ in (-1.3, -.2): add('AIR', capsule(f'dcable{x_}', (x_, 1.64, 2.59), (x_, 1.64, 3.4), .005, CHROME, STG))
 # DRIVE: seat, wheel, dashboard, passing street lights
 add('DRIVE', rbox('carseat', (.55, .5, .12), (0, .62, .41), mat('carseatm', '#2b2c33', .7), bev=.05, parent=STG, subsurf=1))
 add('DRIVE', rbox('carback', (.55, .14, .75), (0, .9, .8), mat('carseatm', '#2b2c33', .7), bev=.05, parent=STG, subsurf=1))
@@ -323,6 +351,17 @@ add('DRIVE', torus('wheel_r', .19, .022, (0, 0, 0), mat('wheelm', '#1c1d22', .5)
 add('DRIVE', capsule('wheel_s', (-.18, 0, 0), (.18, 0, 0), .018, mat('wheelm', '#1c1d22', .5), WHEEL))
 add('DRIVE', rbox('dash', (1.5, .45, .14), (0, -.2, .86), mat('dashm', '#30323a', .6), bev=.05, parent=STG))
 SWEEP = add('DRIVE', slight('sweep', (0, -1, 2.2), (0, .6, 1.0), .6, 0, (1, .78, .45)))
+CARM = mat('carpaint', '#d8453b', .3, coat=.8); TRIM = mat('cartrim', '#1c1d22', .5)
+add('DRIVE', rbox('hood', (1.9, 1.0, .18), (0, -.85, .72), CARM, bev=.08, parent=STG, subsurf=1))
+add('DRIVE', rbox('roof', (1.6, .9, .06), (0, .45, 1.62), CARM, bev=.03, parent=STG))
+for sx in (-1, 1):
+    add('DRIVE', rbox(f'apil{sx}', (.07, .07, .8), (sx * .8, -.22, 1.22), CARM, bev=.02, rot=(-28, 0, 0), parent=STG))
+    add('DRIVE', rbox(f'door{sx}', (.08, 1.3, .55), (sx * .86, .2, .62), CARM, bev=.03, parent=STG))
+    add('DRIVE', ell(f'mirror{sx}', .07, (sx * .98, -.2, .98), CARM, scale=(1.4, .6, .9), parent=STG))
+add('DRIVE', rbox('wsbot', (1.6, .07, .05), (0, -.4, .9), TRIM, bev=.01, parent=STG))
+add('DRIVE', rbox('wstop', (1.6, .07, .05), (0, -.02, 1.6), TRIM, bev=.01, parent=STG))
+for sx in (-.55, .55): add('DRIVE', ell(f'hl{sx}', .1, (sx, -1.36, .72), emis(f'hlm{sx}', '#fff3c4', 6.0), scale=(1.3, .4, .7), parent=STG))
+ROAD = [add('DRIVE', rbox(f'dash{i}', (.08, .5, .005), (0, -1.6 - i * 1.0, .003), emis(f'roadm{i}', '#f2f2e8', 1.0), bev=0, parent=STG)) for i in range(5)]
 # CHARGE: little table + cable
 add('CHARGE', rbox('ctable', (.7, .5, .05), (0, .6, .62), mat('ctablem', '#a7825e', .6), bev=.02, parent=STG))
 add('CHARGE', capsule('ctleg', (0, .6, .6), (0, .6, 0), .04, mat('ctablem', '#a7825e', .6), STG))
@@ -452,9 +491,18 @@ def place(t):
         for i, s_o in enumerate(STEAM):
             k = ((t - 63.25) * .8 + i * .17) % 1.0; sx = (-1 if i % 2 else 1) * (.35 + .07 * i); s_o.location = (sx + .06 * math.sin(t * 2 + i), .45, 1.45 + .55 * k); s_o.scale = (1 + k, 1 + k, 1 + k)
     if st == 'DRIVE':
-        k = ((t - 61.85) / .35) % 1.0; SWEEP.location = SC_ + Vector((-.6 + 1.2 * k, -1.2, 2.0)); SWEEP.data.energy = 120 * math.sin(math.pi * k)
-FSTAND = {'FROWN': ((0, .6, .35), 0.0), 'LAUGH': ((0, .62, .35), 0.0), 'AIR': ((-.05, .55, .35), .25), 'SHOWER': ((0, .62, .55), 0.0)}
-FSIT = {'DRIVE': ((0, .66, 0), 0.0), 'TYPE': ((0, .68, -.02), -.35)}
+        k = ((t - 61.85) / .5) % 1.0; SWEEP.location = SC_ + Vector((-1.2 + 2.4 * k, -.6, 2.4)); SWEEP.data.energy = 160 * math.sin(math.pi * k)
+        for i, d in enumerate(ROAD): d.location = (0, -1.45 - ((i * .55 + t * 4.0) % 2.75), .003)
+    if st == 'LAUGH':
+        k = stage_k(t)
+        for q, p0, d in HAS:
+            u = (k - d) / .12; sc = 0 if u <= 0 else (pop_(u) if u < 1 else 1 + .06 * math.sin(t * 12 + d * 9))
+            q.scale = (sc, sc, sc); q.hide_render = sc <= 0; q.location = p0 + Vector((0, 0, .05 * math.sin(t * 6 + d * 7)))
+def pop_(x): return 1 + .35 * math.sin(math.pi * clamp(x))
+FSTAND = {'FROWN': ((0, .6, .35), 0.0), 'LAUGH': ((0, .62, .35), 0.0), 'AIR': ((-.08, .52, .35), 0.0), 'SHOWER': ((0, .62, .55), 0.0)}
+FSIT = {'DRIVE': ((0, .66, 0), 0.0), 'TYPE': ((0, .68, -.02), 0.0)}
+def stage_k(t):
+    st = stage_at(t); a, b = STAGE[st]; return clamp((t - a) / (b - a))
 def friend_pose(t, st):
     for o in F_OBJS: o.hide_render = False
     for n in ('F_mouth', 'F_teeth'): bpy.data.objects[n].hide_render = True
@@ -467,47 +515,61 @@ def friend_pose(t, st):
         loc, yaw = FSIT[st]
         for o in hip + kn: o.rotation_euler = (0, 0, 0)
     FRR.location = Vector(loc); FRR.rotation_euler = (0, 0, yaw)
-    hd = CHR['F']['head']; arms = {-1: None, 1: None}; mouth = 0.0
-    if st == 'FROWN':
-        hd.rotation_euler = (.3, .05 * math.sin(t * 2), -.05); arms = {-1: (-.08, -.42, 1.08), 1: (.12, -.2, .55)}
+    hd = CHR['F']['head']; arms = {-1: None, 1: None}; mouth = 0.0; k = stage_k(t)
+    if st == 'FROWN':                                  # reads Sam's text, gets annoyed
+        hd.rotation_euler = (.3 - .3 * eio((k - .4) / .3), .04 * math.sin(t * 2), -.04); arms = {-1: (-.02, -.46, 1.02), 1: (.18, -.12, .58)}
     elif st == 'LAUGH':
-        b = abs(math.sin(t * 9)); hd.rotation_euler = (-.2 - .1 * b, 0, .1); arms = {-1: (-.12, -.45, 1.02), 1: (.18, -.3, .78 + .03 * b)}; mouth = .7 + .3 * b
+        b = abs(math.sin(t * 9)); hd.rotation_euler = (-.22 - .1 * b, 0, .1); arms = {-1: (-.02, -.5, 1.04), 1: (.2, -.2, .82 + .04 * b)}; mouth = .75 + .25 * b
         FRR.location = Vector(loc) + Vector((0, 0, .02 * b))
     elif st == 'AIR':
-        hd.rotation_euler = (-.05, .08, -.1); arms = {-1: (-.3, .05, .9), 1: (.28, -.38, 1.42 + .04 * math.sin(t * 14))}; mouth = .35
+        hd.rotation_euler = (-.04, .06, -.06); arms = {-1: (-.3, -.36, 1.42 + .05 * math.sin(t * 14)), 1: (.44, -.04, .6)}; mouth = .3
     elif st == 'SHOWER':
         hd.rotation_euler = (-.25, .15 * math.sin(t * 5), .1 * math.sin(t * 3)); arms = {-1: (-.2, -.1, .6), 1: (.2, -.1, .6)}; mouth = .5 + .3 * abs(math.sin(t * 6))
     elif st == 'DRIVE':
-        hd.rotation_euler = (.05, 0, .05 * math.sin(t * 2)); WHEEL.rotation_euler = (math.radians(55), 0, .15 * math.sin(t * 3))
+        hd.rotation_euler = (.02, 0, .04 * math.sin(t * 2)); WHEEL.rotation_euler = (math.radians(55), 0, .15 * math.sin(t * 3))
         arms = {-1: (-.16, -.48, .98), 1: (.16, -.48, .98)}
     elif st == 'TYPE':
-        hd.rotation_euler = (.38, 0, 0); arms = {-1: (-.06, -.42, .95), 1: (.04, -.44, .98 + .02 * max(0, math.sin(t * 7)))}
+        hd.rotation_euler = (.4, 0, 0); arms = {-1: (-.05, -.42, .95), 1: (.05, -.44, .99 + .025 * max(0, math.sin(t * 9)))}
     for s in (-1, 1):
         a = ik('F', s, tuple(round(x, 2) for x in arms[s]))
         CHR['F'][f'sh{s}'].rotation_euler = (a[0], 0, a[1] * s); CHR['F'][f'el{s}'].rotation_euler = (a[2], 0, 0)
     op = mouth > .12
     for o, z0 in zip(MO['F'], MZ['F']): o.hide_render = not op; o.scale[2] = z0 * (.55 + .7 * mouth)
     MC['F'].hide_render = op
+    ang = st == 'FROWN' and k > .5
+    if ang: MC['F'].hide_render = True
+    FROWNM.hide_render = not ang
     lid, braise, bang = friend_face(t); bl = blink('F', t)
     for e, z0 in zip(EYES['F'], EZ['F']): e.scale[2] = z0 * max(.08, min(1.25, lid) * (1 - bl))
     for g_ in GLINT['F']: g_.hide_render = bl > .5 or lid < .4
     for j, b in enumerate(BROWS['F']):
         b.location[2] = BZ0['F'][j] + .012 * braise; b.rotation_euler[1] = BR0['F'][j] + (-1 if j == 0 else 1) * .2 * bang
+FPH.parent = None
+bpy.context.view_layer.update()
+_mc = MC['F']; _bb = [_mc.matrix_world @ Vector(c) for c in _mc.bound_box]; _ctr = sum(_bb, Vector()) / 8
+_hl = CHR['F']['head'].matrix_world.inverted() @ _ctr
+FROWNM = torus('F_frown', .045, .007, tuple(_hl + Vector((0, -.004, -.04))), _mc.active_material, CHR['F']['head'], rot=(90, 0, 0), arc=180)
+print('mouth ctr', tuple(round(x, 3) for x in _hl))
+def put_phone(pos, nrm, up=Vector((0, 0, 1))):
+    q = nrm.normalized().to_track_quat('Z', 'Y'); FPH.matrix_world = Matrix.LocRotScale(pos, q, Vector((1.3, 1.3, 1.3)))
 def phone2(t, st):
-    vis = st in ('FROWN', 'LAUGH', 'DRIVE', 'CHARGE', 'SHOWER', 'TYPE')
+    vis = st in ('FROWN', 'LAUGH', 'CHARGE', 'SHOWER', 'TYPE')
     for o in FPHONE: o.hide_render = not vis
+    FPE.inputs['Strength'].default_value = 1.8
     if not vis: return
     if st in ('FROWN', 'LAUGH', 'TYPE'):
         bpy.context.view_layer.update(); el = CHR['F']['el-1']
-        FPH.parent = el; FPH.matrix_parent_inverse = Matrix.Identity(4)
-        FPH.location = (.13, -.33, -.13); FPH.rotation_euler = (math.radians(-70), 0, 0)
+        hand = el.matrix_world @ Vector((.14, -.29, -.155))
+        hdp = CHR['F']['head'].matrix_world.translation + Vector((0, 0, .2))
+        if st == 'TYPE': nrm = (hdp - hand).normalized() * .4 + Vector((.5, -.8, .3))   # tilted so both he and we can see it
+        else: nrm = Vector((0, -1, .35))                         # faces us
+        put_phone(hand + (Vector((0, -.04, .05)) if st == 'TYPE' else Vector((0, -.07, .06))), nrm)
         fimg('f_typing' if st == 'TYPE' else 'f_msg')
     else:
-        FPH.parent = STG; FPH.matrix_parent_inverse = Matrix.Identity(4)
-        FPH.location = {'DRIVE': (.42, -.15, .94), 'CHARGE': (0, .6, .652), 'SHOWER': (-.85, -.05, .51)}[st]
-        FPH.rotation_euler = {'DRIVE': (math.radians(-20), 0, .3), 'CHARGE': (0, 0, .2), 'SHOWER': (0, 0, -.3)}[st]
-        fimg('f_charge' if st == 'CHARGE' else 'f_msg')
-        FPE.inputs['Strength'].default_value = 1.8 * (0.25 + .75 * (math.sin(t * 6) > -.2)) if st == 'SHOWER' else 1.8
+        pos = {'CHARGE': SC_ + Vector((0, .6, .652)), 'SHOWER': SC_ + Vector((-.85, -.05, .51))}[st]
+        put_phone(pos, Vector((0, -.25, 1)))
+        fimg('f_charge' if st == 'CHARGE' else 'f_notif')
+        if st == 'SHOWER': FPE.inputs['Strength'].default_value = 1.8 * (.3 + .7 * (math.sin(t * 5) > -.3))
 # ---------- cameras ----------
 HC0 = CHR['C']['head'].matrix_world.translation.copy() + Vector((0, 0, .21)); HT0 = CHR['T']['head'].matrix_world.translation.copy() + Vector((0, 0, .21))
 FWD = {k: (CHR[k]['root'].matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized() for k in 'TC'}
@@ -519,6 +581,7 @@ def shot(name, k):
         ec = sum((e.matrix_world.translation for e in EYES['C']), Vector()) / 2; fw = (CHR['C']['head'].matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized()
         return ec + fw * (1.15 - .15 * k) + Vector((0, 0, .01)), ec + Vector((0, 0, -.01)), 55
     if name == 'TWO': return Vector((0, -3.9, 1.45)) + Vector((0, .3 * k, 0)), Vector((0, 1.2, 1.12)), 30
+    if name == 'TWO2B': return Vector((-1.7, -3.2, 1.38)) + Vector((.35 + .08 * k, .35 + .08 * k, 0)), Vector((.25, 1.1, 1.12)), 32
     if name == 'TWO2': return Vector((-1.7, -3.2, 1.38)) + Vector((.35 * k, .35 * k, 0)), Vector((.25, 1.1, 1.12)), 32
     if name in ('MEDC', 'MEDT', 'PUSHC', 'PUSHT'):
         c = name in ('MEDC', 'PUSHC'); h, sx = (HC0, .45) if c else (HT0, -.45); fw = FWD['C' if c else 'T']
@@ -533,9 +596,12 @@ def shot(name, k):
         return Vector((.08, WALL_Y - 3.95 + .3 * k, BZ - .45)), Vector((0, WALL_Y, BZ - .42)), 24
     if name == 'SIGH':
         h = HT0; return h + FWD['T'] * (1.9 - .3 * k) + Vector((-.25, 0, 0)), h + Vector((0, 0, -.1)), 48
-    if name == 'S_FROWN': return F0 + Vector((.25, -2.4 + .5 * k, .05)), F0 + Vector((0, 0, .02)), 40
-    if name == 'S_LAUGH': return orbit(3.9 - .3 * k, math.radians(-10 + 14 * k), 1.2, SC_ + Vector((0, .75, 1.2)))[0], SC_ + Vector((0, .75, 1.3)), 32
-    if name == 'S_AIR': return orbit(3.6, math.radians(18 - 8 * k), 1.5, SC_ + Vector((-.25, .9, 1.35)))[0], SC_ + Vector((-.25, .9, 1.45)), 28
+    if name == 'S_FROWN':                                         # starts on Sam's text on the phone, then tilts up to the annoyed face
+        bpy.context.view_layer.update(); ph = FPH.matrix_world.translation; fc = CHR['F']['head'].matrix_world.translation + Vector((0, 0, .2))
+        u = eio((k - .3) / .35); tg = ph.lerp(fc + Vector((0, 0, -.12)), u)
+        return tg + Vector((.05, -1.0 - 1.0 * u, .08 + .05 * u)), tg, 50 - 8 * u
+    if name == 'S_LAUGH': return orbit(3.5 - .3 * k, math.radians(-8 + 12 * k), 1.45, SC_ + Vector((0, .75, 1.35)))[0], SC_ + Vector((0, .75, 1.5)), 30
+    if name == 'S_AIR': return SC_ + Vector((.35 - .3 * k, -3.3 + .4 * k, 1.35)), SC_ + Vector((-.1, 1.0, 1.4)), 24
     if name == 'S_WIDE':                                          # from the reels, pull back to the machine and Sam
         p0 = SC_ + Vector((-.12, .45, 1.32)); t0 = SC_ + Vector((0, 1.09, 1.3)); p1 = SC_ + Vector((-2.0, .05, 1.5)); t1 = SC_ + Vector((.15, .8, 1.25))
         u = 1 - (1 - min(1, k * 2.2)) ** 3; return p0.lerp(p1, u), t0.lerp(t1, u), 30 + 8 * (1 - u)
@@ -545,16 +611,20 @@ def shot(name, k):
         pl = Vector((-fw.y, fw.x, 0)); d = (fw * .72 + pl * .69).normalized()
         return hc + d * (1.55 - .15 * k) + Vector((0, 0, -.02)), hc + d * .06 + Vector((0, 0, -.03)), 44
     if name == 'S_ORBIT': return orbit(2.7, math.radians(-105 + 30 * k), 1.55, SC_ + Vector((.2, .8, 1.25)))[0], SC_ + Vector((.2, .8, 1.25)), 30
-    if name == 'M_DRIVE': return SC_ + Vector((.95, -.9, 1.35)), SC_ + Vector((0, .3, 1.25)), 34
+    if name == 'M_DRIVE': return SC_ + Vector((.3, -2.9 + .25 * k, 1.35)), SC_ + Vector((0, .3, 1.15)), 30
     if name == 'M_CHARGE': return SC_ + Vector((.2, .05, 1.15 - .08 * k)), SC_ + Vector((0, .6, .66)), 36
-    if name == 'M_SHOWER': return SC_ + Vector((-.3, -2.1, 1.35)) + Vector((0, .25 * k, 0)), SC_ + Vector((-.2, .4, 1.25)), 30
-    if name == 'M_TYPE': return SC_ + Vector((-.75, -1.25, 1.35)), SC_ + Vector((0, .4, 1.05)), 32
+    if name == 'M_SHOWER': return SC_ + Vector((-.45, -2.6, 1.3)) + Vector((0, .25 * k, 0)), SC_ + Vector((-.4, .3, 1.05)), 28
+    if name == 'M_TYPE':                                          # over his shoulder: we see him typing back
+        bpy.context.view_layer.update(); ph = FPH.matrix_world.translation
+        return SC_ + Vector((.8, -1.0, 1.4)) + Vector((-.05 * k, .08 * k, 0)), ph + Vector((-.05, 0, .12)), 34
     raise KeyError(name)
 CUTS = [(0, 'ECU'), (1.6, 'MEDC'), (5.0, 'MEDT'), (7.9, 'PUSHC'), (10.05, 'S_FROWN'), (11.6, 'S_LAUGH'), (13.35, 'S_AIR'),
         (15.4, 'MEDT'), (20.5, 'TWO'), (25.2, 'BOARDN'), (28.6, 'MEDT'), (32.0, 'MEDC'), (34.4, 'PUSHT'), (39.6, 'INTO'),
         (41.55, 'S_WIDE'), (45.4, 'S_JACK'), (47.6, 'S_EYES'), (49.75, 'S_ORBIT'), (52.0, 'BOARDN'), (54.7, 'MEDC'), (56.2, 'MEDT'),
         (58.9, 'TWO2'), (61.85, 'M_DRIVE'), (62.55, 'M_CHARGE'), (63.25, 'M_SHOWER'), (63.95, 'M_TYPE'), (64.6, 'MEDC'), (66.2, 'MEDT'),
         (68.4, 'BOARDN'), (71.1, 'MEDC'), (72.8, 'PHONE'), (75.5, 'SIGH')]
+if os.environ.get('CUTS_OVR'): CUTS = [tuple(c) for c in json.loads(os.environ['CUTS_OVR'])]
+TSHIFT = float(os.environ.get('TSHIFT', '0'))
 def shot_at(t):
     i = 0
     while i < len(CUTS) - 1 and t >= CUTS[i + 1][0]: i += 1
@@ -627,7 +697,7 @@ BTEX = [n for m in bpy.data.materials if m.use_nodes for n in m.node_tree.nodes 
 BDIR = os.path.join(OUTDIR, 'bframes'); os.makedirs(BDIR, exist_ok=True)
 last_board = None; cur_img = BIMG; last_ph = None; cur_ph = None
 for f in FR:
-    t = f / FPS; tt = time.time()
+    t = f / FPS - TSHIFT; tt = time.time()
     bp = os.path.join(BDIR, f'b_{f:05d}.png'); board.draw(t, LN, bp); sig = open(bp, 'rb').read()
     if sig != last_board:
         old = cur_img; cur_img = bpy.data.images.load(bp, check_existing=False)
