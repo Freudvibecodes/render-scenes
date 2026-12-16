@@ -1,4 +1,4 @@
-"""Render the All-or-Nothing Short (any GPU count) + its end card, encode both."""
+"""Render short_aon (any GPU count) + its end card, encode both."""
 import os, subprocess, time, glob, json
 HERE = os.path.dirname(os.path.abspath(__file__)); W = '/workspace'; PY = f'{W}/py13/bin/python'
 if not os.path.exists(PY):
