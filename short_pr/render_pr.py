@@ -1,4 +1,4 @@
-"""Render frames START..END-1 (default: the whole film, 1,596 frames) on every GPU; encode pr_part.mp4. End card is off (NOEND=1) until it is built."""
+"""Render frames START..END-1 (default: the whole film, 1,596 frames) on every GPU, plus the 84-frame end card unless NOEND=1; encode pr_part.mp4 / pr_end.mp4."""
 import os, subprocess, time, glob, json
 HERE = os.path.dirname(os.path.abspath(__file__)); W = '/workspace'; PY = f'{W}/py13/bin/python'
 if not os.path.exists(PY):
@@ -17,8 +17,8 @@ t0 = time.time(); NP = NG
 P = [launch(j, FR[j::NP], f'{W}/pfr') for j in range(NP)]
 while any(p.poll() is None for p in P):
     time.sleep(30); print(f'{len(glob.glob(W + "/pfr/f_*.png"))}/{len(FR)} frames {(time.time() - t0) / 60:.1f} min', flush=True)
-NOEND = os.environ.get('NOEND', '1') == '1'                 # end card not built yet: on by default only once approved
-P = [] if NOEND else [launch(j, list(range(j, 87, NP)), f'{W}/endf', {'END_MODE': '1'}) for j in range(NP)]
+NOEND = os.environ.get('NOEND') == '1'                       # end card: 84 frames (3.5 s)
+P = [] if NOEND else [launch(j, list(range(j, 84, NP)), f'{W}/endf', {'END_MODE': '1'}) for j in range(NP)]
 for p in P: p.wait()
 if os.environ.get('FRAMES'): print('ALL_DONE stills', (time.time() - t0) / 60, flush=True); raise SystemExit
 ff = subprocess.run([PY, '-c', 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'], capture_output=True, text=True).stdout.strip()
