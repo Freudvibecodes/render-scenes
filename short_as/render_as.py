@@ -1,15 +1,15 @@
-"""Render virtual frames START..END-1. 0-1485 film, 1486-1617 end card, 1618-1634 and 1635-1650 the two inserts. Writes gf_part_A_B.mp4"""
+"""Render virtual frames START..END-1. 0-1555 film, 1556-1677 end card. Writes as_A_B.mp4"""
 import os, subprocess, time, glob, json
 HERE = os.path.dirname(os.path.abspath(__file__)); W = '/workspace'; PY = f'{W}/py13/bin/python'
 if not os.path.exists(PY):
     subprocess.run('pip install -q uv && uv venv -p 3.13 /workspace/py13 && uv pip install -q --python /workspace/py13/bin/python bpy zstandard pillow numpy imageio-ffmpeg', shell=True, check=True)
 NG = max(1, len(subprocess.run('nvidia-smi -L', shell=True, capture_output=True, text=True).stdout.strip().splitlines()))
-A, B = int(os.environ.get('START', '0')), int(os.environ.get('END', '1651')); SMP = os.environ.get('SMP', '40'); SEQ = [(0, 1486, None), (1486, 1618, '300'), (1618, 1635, '400'), (1635, 1651, '500')]
+A, B = int(os.environ.get('START', '0')), int(os.environ.get('END', '1678')); SMP = os.environ.get('SMP', '40'); SEQ = [(0, 1556, None), (1556, 1678, '300')]
 def launch(i, frames, out, extra={}):
     os.makedirs(out, exist_ok=True)
     env = dict(os.environ, ENGINE='CYCLES_GPU', GPU_INDEX=str(i % NG), SCALE='1', SAMPLES=SMP, FPS='24', OUTDIR=out, BOARD_PNG=f'{W}/pb_{i}_{extra.get("MODE_T", 0)}/board.png', FRAMES=','.join(map(str, frames)), ASSETS=os.path.join(HERE, '..', 'assets'), MIXAMO=os.path.join(HERE, 'mixamo'), **extra)
     env.pop('START', None); env.pop('END', None)
-    return subprocess.Popen([PY, os.path.join(HERE, 'anim_gf.py')], env=env, stdout=open(f'{W}/plog_{i}_{extra.get("MODE_T", 0)}.txt', 'w'), stderr=subprocess.STDOUT)
+    return subprocess.Popen([PY, os.path.join(HERE, 'anim_as.py')], env=env, stdout=open(f'{W}/plog_{i}_{extra.get("MODE_T", 0)}.txt', 'w'), stderr=subprocess.STDOUT)
 t0 = time.time(); NP = NG * int(os.environ.get('PER', '3')); DIRS = []
 for a, b, m in SEQ:
     lo, hi = max(a, A), min(b, B)
@@ -26,5 +26,5 @@ for i, d in enumerate(DIRS):
     q = f'{W}/seq/s_{i:05d}.png'
     if os.path.exists(d) and not os.path.exists(q): os.symlink(d, q)
 ff = subprocess.run([PY, '-c', 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())'], capture_output=True, text=True).stdout.strip()
-subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '24', '-i', f'{W}/seq/s_%05d.png', '-c:v', 'libx264', '-crf', '13', '-preset', 'medium', '-pix_fmt', 'yuv420p', f'{W}/gf_{A:04d}_{B:04d}.mp4'], check=True)
+subprocess.run([ff, '-y', '-loglevel', 'error', '-framerate', '24', '-i', f'{W}/seq/s_%05d.png', '-c:v', 'libx264', '-crf', '13', '-preset', 'medium', '-pix_fmt', 'yuv420p', f'{W}/as_{A:04d}_{B:04d}.mp4'], check=True)
 print('ALL_DONE', len(DIRS), (time.time() - t0) / 60, flush=True)
